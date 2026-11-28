@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ActionButton, ActionLink, ConfirmPanel, ErrorNotice, SummaryRow, SurfaceCard } from "@/components/demo-ui";
 import { formatCOP, formatDate } from "@/lib/format";
 import type { Metrics, RentOverview, RentPayResponse } from "@/lib/types";
-import { postJson } from "../post-json";
+import { postJson } from "@/lib/post-json";
 
 function onTimeLabel({ onTime, total }: Metrics["onTimePayments"]): string {
   return `${onTime} de ${total}`;

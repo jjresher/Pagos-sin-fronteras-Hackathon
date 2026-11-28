@@ -3,10 +3,8 @@
 import { useState } from "react";
 import { formatCOP, parseCOP } from "@/lib/format";
 import type { Bond } from "@/lib/types";
-import { postJson } from "../maria/post-json";
-
-// Canon of María's application in docs/demo-script.md; the insurer can change it.
-const REQUESTED_RENT = "2.000.000";
+import { postJson } from "@/lib/post-json";
+import { DEMO_REQUESTED_RENT_COP } from "@/lib/rules";
 
 type Stage = "form" | "confirm" | "issued";
 
@@ -15,7 +13,7 @@ type Stage = "form" | "confirm" | "issued";
  * the API checks the certificate and the locked reserve, and returns the fee.
  */
 export default function BondIssuer({ certificate }: { certificate: { jti: string; holderName: string } | null }) {
-  const [rentText, setRentText] = useState(REQUESTED_RENT);
+  const [rentText, setRentText] = useState(formatCOP(DEMO_REQUESTED_RENT_COP));
   const [stage, setStage] = useState<Stage>("form");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);

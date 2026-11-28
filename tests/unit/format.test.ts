@@ -16,6 +16,11 @@ describe("display formats", () => {
     expect(parseCOP(" 2000000 ")).toBe(2000000);
     expect(parseCOP("")).toBeNull();
     expect(parseCOP("canon")).toBeNull();
+    expect(parseCOP("2.000.000,50")).toBeNull();
+    expect(parseCOP("-2000000")).toBeNull();
+    expect(parseCOP("0")).toBeNull();
+    expect(parseCOP("20.00.000")).toBeNull();
+    expect(parseCOP("2.000,000")).toBeNull();
   });
 
   it("reads ISO dates as calendar dates, without shifting the day", () => {

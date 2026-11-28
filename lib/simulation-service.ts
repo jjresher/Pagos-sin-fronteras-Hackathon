@@ -121,7 +121,8 @@ export async function issueBond(input: unknown, deps: ServiceDeps): Promise<Serv
     monthlyFeePct: monthlyBondFeePct(level, true),
     status: "issued",
   });
-  return { status: created ? 201 : 200, body: bond };
+  // Bonds stored before `monthlyFeePct` existed get it from the same rule.
+  return { status: created ? 201 : 200, body: { ...bond, monthlyFeePct: bond.monthlyFeePct ?? monthlyBondFeePct(level, true) } };
 }
 
 function addMonths(isoDate: string, months: number): string {

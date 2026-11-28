@@ -7,6 +7,8 @@ export const INCOME_RANGE_STEP_COP = 500000;
 export const CERTIFICATE_VALID_DAYS = 7;
 /** Longest question the verifier chat accepts; longer ones are rejected before any check. */
 export const MAX_CHAT_QUESTION_LENGTH = 300;
+/** Rent of María's application in docs/demo-script.md; the insurer portal starts the bond form with it. */
+export const DEMO_REQUESTED_RENT_COP = 2_000_000;
 
 export function determineLevel(monthsWithIncome: number, onTime: number, total: number, topClientSharePct: number): Level {
   const onTimeRate = total === 0 ? 0 : onTime / total;

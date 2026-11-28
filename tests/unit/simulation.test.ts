@@ -142,6 +142,17 @@ describe("bond", () => {
     expect(result.body).toMatchObject({ certJti: certificate.jti, rentCOP: RENT, monthlyFeeCOP: 40000, monthlyFeePct: 2, status: "issued" });
   });
 
+  it("fills monthlyFeePct on a bond stored before the field existed", async () => {
+    const deps = makeDeps();
+    const certificate = await share(deps);
+    await lockMariaReserve(deps);
+    const legacy = { id: "legacy", certJti: certificate.jti, rentCOP: RENT, monthlyFeeCOP: 40000, status: "issued" } as Bond;
+    await deps.simulation.issueBond(legacy);
+    const result = await issueBond({ jti: certificate.jti, rentCOP: RENT }, deps);
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ id: "legacy", monthlyFeePct: 2 });
+  });
+
   it("works after the access code was used, since the insurer keeps the jti", async () => {
     const deps = makeDeps();
     const certificate = await share(deps);

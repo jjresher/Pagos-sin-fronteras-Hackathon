@@ -9,12 +9,15 @@ export function formatUSD(value: number): string {
   return `US$${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(value)}`;
 }
 
-/** Reads a peso amount typed as `2.000.000`, `$2,000,000` or `2000000`; `null` if it has no digits. */
+/**
+ * Reads a whole peso amount typed as `2.000.000`, `$2,000,000` or `2000000`. `null` for anything else
+ * (cents, negatives, zero, misplaced separators), so a typo never turns into a different amount.
+ */
 export function parseCOP(text: string): number | null {
-  const digits = text.replace(/\D/g, "");
-  if (digits.length === 0) return null;
-  const value = Number(digits);
-  return Number.isSafeInteger(value) ? value : null;
+  const compact = text.trim().replace(/^\$\s*/, "");
+  if (!/^\d{1,3}(?:([.,])\d{3}(?:\1\d{3})*)?$|^\d+$/.test(compact)) return null;
+  const value = Number(compact.replace(/[.,]/g, ""));
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
 /** `2026-12-05` → `5 de diciembre de 2026`, read as a calendar date so no time zone shifts the day. */
