@@ -45,7 +45,7 @@ async function modelAnswer(model: VerifierModel, question: string, claims: Certi
   });
 
   if (records.some((record) => !record.result.authorized)) return { answer: refusalAnswer(holderName(claims)), records: [] };
-  if (checkAnswer(text, records)) return { answer: text.trim(), records };
+  if (checkAnswer(text, records, holderName(claims))) return { answer: text.trim(), records };
   // Discarded: a number did not come from a tool, or the text broke a rule. Rebuild it from the tools.
   return records.length > 0 ? { answer: templateFromRecords(claims, records), records } : offlineAnswer(question, claims);
 }

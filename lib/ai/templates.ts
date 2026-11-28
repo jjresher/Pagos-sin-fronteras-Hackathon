@@ -41,22 +41,23 @@ function rentValues(result: IncomeVsRentResult): Record<string, string> {
   };
 }
 
-function sentenceFor(record: ToolCallRecord): string {
+/** One sentence per tool. Every sentence with data names the holder, so it is never read as someone else's. */
+function sentenceFor(record: ToolCallRecord, name: string): string {
   const { result } = record;
   if (!result.authorized) return "";
   if ("covers" in result) {
     const values = rentValues(result);
     return result.covers
-      ? `Sí. Su ingreso mensual verificado está entre ${values.incomeMin} y ${values.incomeMax}, al menos ${values.multiple} veces un canon de ${values.rent}.`
-      : `Con la regla de ${values.multiple} veces el canon, no: su ingreso verificado (${values.incomeMin} a ${values.incomeMax}) no alcanza ${values.required} de forma segura.`;
+      ? `Sí. El ingreso mensual verificado de ${name} está entre ${values.incomeMin} y ${values.incomeMax}, al menos ${values.multiple} veces un canon de ${values.rent}.`
+      : `No. El ingreso verificado de ${name} (${values.incomeMin} a ${values.incomeMax}) no alcanza ${values.required}, lo que pide la regla de ${values.multiple} veces el canon.`;
   }
   if ("incomeRangeCOP" in result) {
-    return `Su ingreso mensual verificado está entre ${formatCOP(result.incomeRangeCOP[0])} y ${formatCOP(result.incomeRangeCOP[1])}.`;
+    return `El ingreso mensual verificado de ${name} está entre ${formatCOP(result.incomeRangeCOP[0])} y ${formatCOP(result.incomeRangeCOP[1])}.`;
   }
-  if ("onTime" in result) return `Hizo a tiempo ${result.onTime} de ${result.total} pagos con fecha límite.`;
-  if ("months" in result) return `Tiene ${result.months} meses de historial en Belo.`;
-  if ("topClientSharePct" in result) return `Su cliente principal aporta el ${result.topClientSharePct} % de su ingreso verificado.`;
-  return `Su nivel es ${LEVEL_LABELS[result.level]}.`;
+  if ("onTime" in result) return `${name} hizo a tiempo ${result.onTime} de ${result.total} pagos con fecha límite.`;
+  if ("months" in result) return `${name} tiene ${result.months} meses de historial en Belo.`;
+  if ("topClientSharePct" in result) return `El cliente principal de ${name} aporta el ${result.topClientSharePct} % de su ingreso verificado.`;
+  return `${name} tiene nivel ${LEVEL_LABELS[result.level]}.`;
 }
 
 /** What this certificate lets the AI explain, without any number. */
@@ -76,10 +77,11 @@ export function helpAnswer(claims: CertificateClaims): string {
 /** Template answer from tool output. Any unauthorized tool turns the whole answer into a refusal. */
 export function templateFromRecords(claims: CertificateClaims, records: readonly ToolCallRecord[]): string {
   if (records.length === 0) return helpAnswer(claims);
-  if (records.some((record) => !record.result.authorized)) return refusalAnswer(holderName(claims));
+  const name = holderName(claims);
+  if (records.some((record) => !record.result.authorized)) return refusalAnswer(name);
   return records
     .filter((record, index) => records.findIndex((other) => other.tool === record.tool) === index)
-    .map(sentenceFor)
+    .map((record) => sentenceFor(record, name))
     .join(" ");
 }
 
@@ -87,7 +89,7 @@ export function templateFromRecords(claims: CertificateClaims, records: readonly
 export function templateAnswer(question: string, claims: CertificateClaims): BuiltAnswer {
   const plan = planQuestion(question);
   if (plan.needsRent && plan.calls.length === 0) {
-    return { answer: "¿De cuánto es el canon? Escríbelo en pesos y te digo si su ingreso verificado lo cubre.", records: [] };
+    return { answer: `¿De cuánto es el canon? Escríbelo en pesos y te digo si el ingreso verificado de ${holderName(claims)} lo cubre.`, records: [] };
   }
   const records = plan.calls.map((call) => runTool(claims, call.tool, call.args));
   return { answer: templateFromRecords(claims, records), records };
