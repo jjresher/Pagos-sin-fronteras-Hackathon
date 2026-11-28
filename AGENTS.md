@@ -2,7 +2,15 @@
 
 Prototipo para el reto "Plata sin fronteras" de Belo (Hackathon 30X). Una persona que cobra en dólares en Belo obtiene un certificado verificable de ingresos y pagos, lo comparte con una afianzadora y arma una reserva en su propia cuenta, para arrendar sin codeudor. Todo con datos simulados.
 
-Detalle de producto, demo y contratos: `docs/idea.md`, `docs/demo-script.md`, `docs/contracts.md`. Léelos antes de crear una pantalla, una ruta o un tipo nuevo. El porqué de cada decisión (reto, investigación por país, legal, competencia) está en `docs/context.md`; consúltalo cuando una regla no sea obvia o al escribir textos del README o del pitch.
+## Documentación (`docs/`)
+- `idea.md`: problema, flujo del producto, personas simuladas y alcance.
+- `demo-script.md`: recorrido de la demo y pantallas que debe mostrar.
+- `contracts.md`: tipos compartidos, rutas de API y variables de entorno.
+- `context.md`: investigación del reto, países, restricciones legales, competencia y decisiones de producto.
+- `plan-equipo.md`: reparto, cronograma y lista de entrega del equipo.
+- `METODOLOGIA_GITHUB.md`: trabajo con ramas, issues, PR, revisiones y criterios de cierre.
+
+Lee `idea.md`, `demo-script.md` y `contracts.md` antes de crear una pantalla, una ruta o un tipo nuevo. Consulta `context.md` cuando una regla no sea obvia o al escribir textos del README o del pitch. Sigue `METODOLOGIA_GITHUB.md` al trabajar con GitHub.
 
 ## Comandos
 - `npm run dev`: servidor local en http://localhost:3000
