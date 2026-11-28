@@ -48,7 +48,7 @@ export default function RentFlow({ overview, personId }: { overview: RentOvervie
       <SurfaceCard dark className="flex flex-col gap-4">
         <div>
           <p className="text-sm text-[#b8c2bc]">Estado</p>
-          <p data-testid="rent-status" className="mt-1 text-2xl font-semibold tracking-tight text-[#8ef4c5]">Pago enviado por Bre-B</p>
+          <p data-testid="rent-status" className="mt-1 text-2xl font-semibold tracking-tight text-[#b9f5d0]">Pago enviado por Bre-B</p>
         </div>
         <dl>
           <SummaryRow label="Valor" value={formatCOP(transaction.amount)} />
@@ -58,7 +58,7 @@ export default function RentFlow({ overview, personId }: { overview: RentOvervie
           <SummaryRow label="Pagos a tiempo" value={onTimeLabel(metrics.onTimePayments)} testId="rent-on-time" />
         </dl>
         <p className="text-sm leading-6 text-[#d5ddd8]">Tu historial suma un mes más. El próximo certificado que compartas ya lo incluye.</p>
-        <ActionLink href="/maria" dark variant="secondary">Volver a Mi nivel</ActionLink>
+        <ActionLink href="/maria/huella" dark variant="secondary">Volver a Mi Huella</ActionLink>
       </SurfaceCard>
     );
   }
@@ -68,7 +68,7 @@ export default function RentFlow({ overview, personId }: { overview: RentOvervie
       <SurfaceCard dark className="flex flex-col gap-4">
         <div>
           <p className="text-sm text-[#b8c2bc]">{overview.payable ? "Próxima cuota" : "Estado"}</p>
-          <p data-testid="rent-status" className="mt-1 text-2xl font-semibold tracking-tight text-[#8ef4c5]">
+          <p data-testid="rent-status" className="mt-1 text-2xl font-semibold tracking-tight text-[#b9f5d0]">
             {overview.payable ? formatCOP(overview.amountCOP) : "Estás al día"}
           </p>
         </div>
@@ -101,7 +101,7 @@ export default function RentFlow({ overview, personId }: { overview: RentOvervie
       {!confirming && overview.payable && (
         <ActionButton testId="start-rent" dark disabled={pending || refreshing} onClick={() => { setNotice(null); setConfirming(true); }}>Pagar arriendo</ActionButton>
       )}
-      {!overview.payable && <ActionLink href="/maria" dark variant="secondary">Volver a Mi nivel</ActionLink>}
+      {!overview.payable && <ActionLink href="/maria/huella" dark variant="secondary">Volver a Mi Huella</ActionLink>}
     </>
   );
 }
