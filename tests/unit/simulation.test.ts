@@ -1,0 +1,278 @@
+import { generateKeyPairSync } from "node:crypto";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadSigningKeys, type SigningKeys } from "../../lib/certificate";
+import { createCertificate, openCertificate, revokeCertificate } from "../../lib/certificate-service";
+import { verifyCertificate } from "../../lib/certificate";
+import { getHistory } from "../../lib/data/source";
+import { DEMO_AS_OF } from "../../lib/rules";
+import type { ServiceDeps } from "../../lib/service";
+import { getPersonMetrics, getReserve, issueBond, payRent, updateReserve } from "../../lib/simulation-service";
+import {
+  getSimulationStore, MemoryCertificateStore, MemorySimulationStore, UpstashCertificateStore,
+  UpstashSimulationStore, type SimulationStore,
+} from "../../lib/store";
+import type { Bond, CertificateCreateResponse, Metrics, RentPayResponse, Reserve } from "../../lib/types";
+import { fakeRedis } from "./fake-redis";
+
+const NOW = Date.parse("2026-11-28T12:00:00.000Z");
+const DAY_MS = 86400 * 1000;
+const RENT = 2000000;
+
+let keys: SigningKeys;
+
+beforeAll(async () => {
+  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  keys = await loadSigningKeys({
+    CERT_PRIVATE_KEY_PEM: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+    CERT_PUBLIC_KEY_PEM: publicKey.export({ type: "spki", format: "pem" }).toString(),
+  });
+});
+
+function makeDeps(overrides: Partial<ServiceDeps> = {}): ServiceDeps {
+  return {
+    certificates: new MemoryCertificateStore(),
+    simulation: new MemorySimulationStore(),
+    keys: async () => keys,
+    now: () => NOW,
+    ...overrides,
+  };
+}
+
+async function share(deps: ServiceDeps, scope: Array<keyof Metrics> = ["level", "monthlyIncomeRangeCOP"]): Promise<CertificateCreateResponse> {
+  const result = await createCertificate({ personId: "maria", scope }, deps);
+  expect(result.status).toBe(201);
+  return result.body as CertificateCreateResponse;
+}
+
+async function reserveAction(deps: ServiceDeps, action: string, extra: Record<string, unknown> = {}, personId = "maria") {
+  return updateReserve(personId, { action, ...extra }, deps);
+}
+
+async function lockMariaReserve(deps: ServiceDeps): Promise<void> {
+  expect((await reserveAction(deps, "create", { rentCOP: RENT })).status).toBe(201);
+  expect((await reserveAction(deps, "contribute", { amountUSD: 500 })).status).toBe(200);
+  expect((await reserveAction(deps, "lock")).status).toBe(200);
+}
+
+describe("reserve", () => {
+  it("sizes the reserve by level: María 1 canon = US$500, Andrés 2, Laura 3", async () => {
+    const deps = makeDeps();
+    expect(await reserveAction(deps, "create", { rentCOP: RENT })).toEqual({
+      status: 201,
+      body: { personId: "maria", rentCOP: RENT, months: 1, targetUSD: 500, savedUSD: 0, status: "building" },
+    });
+    expect((await reserveAction(deps, "create", { rentCOP: RENT }, "andres")).body).toMatchObject({ months: 2, targetUSD: 1000 });
+    expect((await reserveAction(deps, "create", { rentCOP: RENT }, "laura")).body).toMatchObject({ months: 3, targetUSD: 1500 });
+    expect((await getReserve("maria", deps)).body).toMatchObject({ targetUSD: 500, status: "building" });
+  });
+
+  it("walks the valid transitions: create, contribute, lock, release, create again", async () => {
+    const deps = makeDeps();
+    await reserveAction(deps, "create", { rentCOP: RENT });
+    expect((await reserveAction(deps, "contribute", { amountUSD: 200 })).body).toMatchObject({ savedUSD: 200 });
+    expect((await reserveAction(deps, "contribute", { amountUSD: 300 })).body).toMatchObject({ savedUSD: 500 });
+    expect((await reserveAction(deps, "lock")).body).toMatchObject({ status: "locked" });
+    expect((await reserveAction(deps, "release")).body).toMatchObject({ status: "released" });
+    expect((await reserveAction(deps, "create", { rentCOP: RENT })).status).toBe(201);
+  });
+
+  it("rejects invalid transitions", async () => {
+    const deps = makeDeps();
+    expect(await getReserve("maria", deps)).toMatchObject({ status: 404, body: { error: { code: "reserve_not_found" } } });
+    expect(await reserveAction(deps, "contribute", { amountUSD: 10 })).toMatchObject({ status: 404 });
+    expect(await reserveAction(deps, "lock")).toMatchObject({ status: 404 });
+
+    await reserveAction(deps, "create", { rentCOP: RENT });
+    expect(await reserveAction(deps, "create", { rentCOP: RENT })).toMatchObject({ status: 409, body: { error: { code: "reserve_exists" } } });
+    expect(await reserveAction(deps, "release")).toMatchObject({ status: 409, body: { error: { code: "invalid_transition" } } });
+    expect(await reserveAction(deps, "lock")).toMatchObject({ status: 409, body: { error: { code: "reserve_incomplete" } } });
+
+    await reserveAction(deps, "contribute", { amountUSD: 500 });
+    await reserveAction(deps, "lock");
+    expect(await reserveAction(deps, "contribute", { amountUSD: 1 })).toMatchObject({ status: 409, body: { error: { code: "invalid_transition" } } });
+    expect(await reserveAction(deps, "lock")).toMatchObject({ status: 409, body: { error: { code: "invalid_transition" } } });
+    expect(await reserveAction(deps, "create", { rentCOP: RENT })).toMatchObject({ status: 409 });
+  });
+
+  it("never lets contributions exceed the target or the USD balance", async () => {
+    const deps = makeDeps();
+    await reserveAction(deps, "create", { rentCOP: RENT });
+    await reserveAction(deps, "contribute", { amountUSD: 450 });
+    expect(await reserveAction(deps, "contribute", { amountUSD: 50.01 })).toMatchObject({ status: 400, body: { error: { code: "exceeds_target" } } });
+    expect((await getReserve("maria", deps)).body).toMatchObject({ savedUSD: 450 });
+
+    // Andrés needs US$1.000 but only has US$100 in his simulated balance.
+    await reserveAction(deps, "create", { rentCOP: RENT }, "andres");
+    expect((await reserveAction(deps, "contribute", { amountUSD: 100 }, "andres")).status).toBe(200);
+    expect(await reserveAction(deps, "contribute", { amountUSD: 1 }, "andres")).toMatchObject({ status: 400, body: { error: { code: "insufficient_balance" } } });
+  });
+
+  it("adds cents exactly", async () => {
+    const deps = makeDeps();
+    await reserveAction(deps, "create", { rentCOP: RENT });
+    for (const amount of [0.1, 0.2, 499.7]) await reserveAction(deps, "contribute", { amountUSD: amount });
+    expect((await getReserve("maria", deps)).body).toMatchObject({ savedUSD: 500 });
+    expect((await reserveAction(deps, "lock")).body).toMatchObject({ status: "locked" });
+  });
+
+  it("validates the input", async () => {
+    const deps = makeDeps();
+    expect(await reserveAction(deps, "create", { rentCOP: RENT }, "nadie")).toMatchObject({ status: 404, body: { error: { code: "person_not_found" } } });
+    expect(await reserveAction(deps, "withdraw")).toMatchObject({ status: 400, body: { error: { code: "invalid_action" } } });
+    expect(await updateReserve("maria", null, deps)).toMatchObject({ status: 400 });
+    for (const rentCOP of [0, -1, 1.5, "2000000", undefined]) {
+      expect(await reserveAction(deps, "create", { rentCOP })).toMatchObject({ status: 400, body: { error: { code: "invalid_rent" } } });
+    }
+    await reserveAction(deps, "create", { rentCOP: RENT });
+    for (const amountUSD of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, "10", 0.001]) {
+      expect(await reserveAction(deps, "contribute", { amountUSD })).toMatchObject({ status: 400, body: { error: { code: "invalid_amount" } } });
+    }
+  });
+});
+
+describe("bond", () => {
+  it("issues María's bond at 2 % = $40.000 once the reserve is locked", async () => {
+    const deps = makeDeps();
+    const certificate = await share(deps);
+    await lockMariaReserve(deps);
+    const result = await issueBond({ jti: certificate.jti, rentCOP: RENT }, deps);
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({ certJti: certificate.jti, rentCOP: RENT, monthlyFeeCOP: 40000, status: "issued" });
+  });
+
+  it("works after the access code was used, since the insurer keeps the jti", async () => {
+    const deps = makeDeps();
+    const certificate = await share(deps);
+    expect((await openCertificate({ accessCode: certificate.accessCode }, deps)).status).toBe(200);
+    await lockMariaReserve(deps);
+    expect((await issueBond({ jti: certificate.jti, rentCOP: RENT }, deps)).status).toBe(201);
+  });
+
+  it("never issues twice for the same certificate, even concurrently", async () => {
+    const deps = makeDeps();
+    const certificate = await share(deps);
+    await lockMariaReserve(deps);
+    const results = await Promise.all(Array.from({ length: 5 }, () => issueBond({ jti: certificate.jti, rentCOP: RENT }, deps)));
+    expect(results.filter((result) => result.status === 201)).toHaveLength(1);
+    expect(new Set(results.map((result) => (result.body as Bond).id)).size).toBe(1);
+  });
+
+  it("requires a locked reserve for the same rent", async () => {
+    const deps = makeDeps();
+    const certificate = await share(deps);
+    expect(await issueBond({ jti: certificate.jti, rentCOP: RENT }, deps)).toMatchObject({ status: 409, body: { error: { code: "reserve_not_locked" } } });
+    await reserveAction(deps, "create", { rentCOP: RENT });
+    await reserveAction(deps, "contribute", { amountUSD: 500 });
+    expect(await issueBond({ jti: certificate.jti, rentCOP: RENT }, deps)).toMatchObject({ status: 409, body: { error: { code: "reserve_not_locked" } } });
+    await reserveAction(deps, "lock");
+    expect(await issueBond({ jti: certificate.jti, rentCOP: 2500000 }, deps)).toMatchObject({ status: 400, body: { error: { code: "rent_mismatch" } } });
+  });
+
+  it("requires the level to be shared", async () => {
+    const deps = makeDeps();
+    const certificate = await share(deps, ["monthlyIncomeRangeCOP"]);
+    await lockMariaReserve(deps);
+    expect(await issueBond({ jti: certificate.jti, rentCOP: RENT }, deps)).toMatchObject({ status: 403, body: { error: { code: "level_not_authorized" } } });
+  });
+
+  it("rejects unknown, revoked, expired and tampered certificates", async () => {
+    const deps = makeDeps();
+    await lockMariaReserve(deps);
+    expect(await issueBond({ jti: "unknown", rentCOP: RENT }, deps)).toMatchObject({ status: 404, body: { error: { code: "certificate_not_found" } } });
+
+    const revoked = await share(deps);
+    await revokeCertificate(revoked.jti, deps);
+    expect(await issueBond({ jti: revoked.jti, rentCOP: RENT }, deps)).toMatchObject({ status: 403, body: { error: { code: "certificate_revoked" } } });
+
+    const expiring = await share(deps);
+    const later = { ...deps, now: () => NOW + 7 * DAY_MS };
+    expect(await issueBond({ jti: expiring.jti, rentCOP: RENT }, later)).toMatchObject({ status: 403, body: { error: { code: "certificate_expired" } } });
+
+    const genuine = await share(deps);
+    const [header, payload, signature] = genuine.token.split(".");
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    claims.jti = "forged";
+    const forged = [header, Buffer.from(JSON.stringify(claims)).toString("base64url"), signature].join(".");
+    await deps.certificates.create({ jti: "forged", accessCode: "FORGED", token: forged, expiresAt: claims.exp });
+    expect(await issueBond({ jti: "forged", rentCOP: RENT }, deps)).toMatchObject({ status: 403, body: { error: { code: "certificate_tampered" } } });
+  });
+
+  it("validates the input", async () => {
+    const deps = makeDeps();
+    expect(await issueBond(null, deps)).toMatchObject({ status: 400, body: { error: { code: "invalid_request" } } });
+    expect(await issueBond({ jti: "x", rentCOP: "2000000" }, deps)).toMatchObject({ status: 400, body: { error: { code: "invalid_rent" } } });
+  });
+});
+
+describe("rent payment", () => {
+  it("pays December by Bre-B on the demo date and adds an on-time payment to the metrics", async () => {
+    const deps = makeDeps();
+    const before = (await getPersonMetrics("maria", deps.simulation)) as Metrics;
+    expect(before.onTimePayments).toEqual({ total: 36, onTime: 36 });
+
+    const result = await payRent({ personId: "maria" }, deps);
+    expect(result.status).toBe(201);
+    const { transaction, metrics } = result.body as RentPayResponse;
+    expect(transaction).toMatchObject({
+      personId: "maria", date: DEMO_AS_OF, direction: "out", amount: RENT, currency: "COP",
+      channel: "BRE_B", category: "rent", dueDate: "2026-12-05",
+    });
+    expect(metrics.onTimePayments).toEqual({ total: 37, onTime: 37 });
+    expect(metrics.level).toBe("high");
+    expect(await getPersonMetrics("maria", deps.simulation)).toEqual(metrics);
+  });
+
+  it("is reflected in a certificate generated afterwards", async () => {
+    const deps = makeDeps();
+    await payRent({ personId: "maria" }, deps);
+    const certificate = await share(deps, ["onTimePayments"]);
+    const claims = await verifyCertificate(certificate.token, keys.publicKey);
+    expect(claims?.metrics.onTimePayments).toEqual({ total: 37, onTime: 37 });
+  });
+
+  it("pays only once per month, even concurrently", async () => {
+    const deps = makeDeps();
+    const results = await Promise.all(Array.from({ length: 5 }, () => payRent({ personId: "maria" }, deps)));
+    expect(results.filter((result) => result.status === 201)).toHaveLength(1);
+    expect(results.filter((result) => result.status === 409)).toHaveLength(4);
+    expect(await payRent({ personId: "maria" }, deps)).toMatchObject({ status: 409, body: { error: { code: "rent_already_paid" } } });
+    expect((await getHistory("maria", deps.simulation)).filter((item) => item.dueDate === "2026-12-05")).toHaveLength(1);
+  });
+
+  it("keeps each person's history separate and validates the input", async () => {
+    const deps = makeDeps();
+    const andresBefore = await getPersonMetrics("andres", deps.simulation);
+    await payRent({ personId: "maria" }, deps);
+    expect(await getPersonMetrics("andres", deps.simulation)).toEqual(andresBefore);
+    expect(await payRent({ personId: "nadie" }, deps)).toMatchObject({ status: 404 });
+    expect(await payRent(null, deps)).toMatchObject({ status: 404 });
+  });
+});
+
+describe("simulation stores", () => {
+  it("runs reserve, bond and payment on the Upstash store", async () => {
+    const redis = fakeRedis();
+    const deps = makeDeps({ certificates: new UpstashCertificateStore(redis), simulation: new UpstashSimulationStore(redis) });
+    const certificate = await share(deps);
+    await lockMariaReserve(deps);
+    expect(((await getReserve("maria", deps)).body as Reserve).status).toBe("locked");
+
+    const [first, second] = await Promise.all([
+      issueBond({ jti: certificate.jti, rentCOP: RENT }, deps),
+      issueBond({ jti: certificate.jti, rentCOP: RENT }, deps),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([200, 201]);
+    expect((first.body as Bond).id).toBe((second.body as Bond).id);
+
+    expect((await payRent({ personId: "maria" }, deps)).status).toBe(201);
+    expect((await payRent({ personId: "maria" }, deps)).status).toBe(409);
+    expect(((await getPersonMetrics("maria", deps.simulation)) as Metrics).onTimePayments.total).toBe(37);
+  });
+
+  it("uses memory without Upstash variables and Upstash with them", () => {
+    const memory: SimulationStore = getSimulationStore({});
+    expect(memory).toBeInstanceOf(MemorySimulationStore);
+    expect(getSimulationStore({})).toBe(memory);
+    expect(getSimulationStore({ UPSTASH_REDIS_REST_URL: "https://example.upstash.io", UPSTASH_REDIS_REST_TOKEN: "test" })).toBeInstanceOf(UpstashSimulationStore);
+  });
+});

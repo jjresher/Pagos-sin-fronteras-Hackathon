@@ -1,19 +1,18 @@
 import { generateKeyPairSync } from "node:crypto";
-import type { Redis } from "@upstash/redis";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   CertificateConfigError, generateAccessCode, loadSigningKeys, normalizeAccessCode,
   normalizeScope, verifyCertificate, type SigningKeys,
 } from "../../lib/certificate";
-import {
-  createCertificate, openCertificate, revokeCertificate, withDefaultDeps, type CertificateDeps,
-} from "../../lib/certificate-service";
+import { createCertificate, openCertificate, revokeCertificate } from "../../lib/certificate-service";
+import { withDefaultDeps, type ServiceDeps } from "../../lib/service";
 import { getTransactions } from "../../lib/data/source";
 import { CERTIFICATE_VALID_DAYS } from "../../lib/rules";
 import {
-  getCertificateStore, MemoryCertificateStore, UpstashCertificateStore, type CertificateStore,
+  getCertificateStore, MemoryCertificateStore, MemorySimulationStore, UpstashCertificateStore, type CertificateStore,
 } from "../../lib/store";
 import type { CertificateCreateResponse, CertificateOpenResponse } from "../../lib/types";
+import { fakeRedis } from "./fake-redis";
 
 const NOW = Date.parse("2026-11-28T12:00:00.000Z");
 const DAY_MS = 86400 * 1000;
@@ -39,17 +38,17 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function makeDeps(store: CertificateStore = new MemoryCertificateStore(), now = NOW): CertificateDeps {
-  return { store, keys, now: () => now };
+function makeDeps(store: CertificateStore = new MemoryCertificateStore(), now = NOW, signing: SigningKeys = keys): ServiceDeps {
+  return { certificates: store, simulation: new MemorySimulationStore(), keys: async () => signing, now: () => now };
 }
 
-async function share(deps: CertificateDeps, scope: readonly string[] = SCOPE): Promise<CertificateCreateResponse> {
+async function share(deps: ServiceDeps, scope: readonly string[] = SCOPE): Promise<CertificateCreateResponse> {
   const result = await createCertificate({ personId: "maria", scope }, deps);
   expect(result.status).toBe(201);
   return result.body as CertificateCreateResponse;
 }
 
-async function open(deps: CertificateDeps, accessCode: string) {
+async function open(deps: ServiceDeps, accessCode: string) {
   return openCertificate({ accessCode }, deps);
 }
 
@@ -170,7 +169,7 @@ describe("open certificate", () => {
 
   it("rejects a token signed with another key", async () => {
     const store = new MemoryCertificateStore();
-    const foreign = await share({ store, keys: otherKeys, now: () => NOW });
+    const foreign = await share(makeDeps(store, NOW, otherKeys));
     expect(openBody(await open(makeDeps(store), foreign.accessCode))).toMatchObject({ valid: false, reason: "tampered" });
   });
 
@@ -222,28 +221,9 @@ describe("open certificate", () => {
   });
 });
 
-/** Minimal in-memory stand-in for the Upstash client: only the calls the store uses. */
-class FakeRedis {
-  private readonly data = new Map<string, unknown>();
-
-  async set(key: string, value: unknown, options?: { nx?: boolean; ex?: number }): Promise<"OK" | null> {
-    if (options?.nx && this.data.has(key)) return null;
-    this.data.set(key, structuredClone(value));
-    return "OK";
-  }
-
-  async get<T>(key: string): Promise<T | null> {
-    return this.data.has(key) ? (structuredClone(this.data.get(key)) as T) : null;
-  }
-
-  async exists(key: string): Promise<number> {
-    return this.data.has(key) ? 1 : 0;
-  }
-}
-
 describe("certificate stores", () => {
   it("runs the full flow on the Upstash store", async () => {
-    const deps = makeDeps(new UpstashCertificateStore(new FakeRedis() as unknown as Redis));
+    const deps = makeDeps(new UpstashCertificateStore(fakeRedis()));
     const first = await share(deps);
     const results = await Promise.all([open(deps, first.accessCode), open(deps, first.accessCode)]);
     expect(results.map(openBody).map((body) => body.valid).sort()).toEqual([false, true]);

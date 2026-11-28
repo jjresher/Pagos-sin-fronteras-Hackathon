@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { createCertificate, withDefaultDeps } from "@/lib/certificate-service";
+import { createCertificate } from "@/lib/certificate-service";
+import { withDefaultDeps } from "@/lib/service";
 
 export async function POST(request: Request) {
   const body: unknown = await request.json().catch(() => null);

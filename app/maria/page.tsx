@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { ActionButton, DemoFooter, SurfaceCard } from "@/components/demo-ui";
-import { getPersonMetrics } from "@/app/api/persons/[id]/metrics/route";
+import { getPersonMetrics } from "@/lib/simulation-service";
 
 const formatCOP = (value: number) => `$${new Intl.NumberFormat("es-CO").format(value)}`;
 
 const LEVEL_LABELS: Record<string, string> = { high: "Alto", medium: "Medio", low: "Bajo" };
 const LEVEL_COLORS: Record<string, string> = { high: "#8ef4c5", medium: "#f5d76e", low: "#f57a6e" };
 
-export default function MariaPage() {
-  const result = getPersonMetrics("maria");
+// Rendered per request: simulated payments change the metrics during the demo.
+export const dynamic = "force-dynamic";
+
+export default async function MariaPage() {
+  const result = await getPersonMetrics("maria");
 
   if ("error" in result) {
     return (

@@ -1,4 +1,5 @@
 import { Redis } from "@upstash/redis";
+import type { Bond, Reserve, Transaction } from "./types";
 
 /**
  * What the server keeps per shared certificate. The token is the signed JWS that
@@ -123,16 +124,109 @@ export class UpstashCertificateStore implements CertificateStore {
   }
 }
 
+/** Simulated money state: reserves, issued bonds and rent payments added to the history. */
+export interface SimulationStore {
+  getReserve(personId: string): Promise<Reserve | null>;
+  saveReserve(reserve: Reserve): Promise<void>;
+  /** Stores the bond only if its certificate has none yet; otherwise returns the existing one. */
+  issueBond(bond: Bond): Promise<{ bond: Bond; created: boolean }>;
+  /** Records a rent payment once per person and due date. Returns false if it was already paid. */
+  addRentPayment(transaction: Transaction & { dueDate: string }): Promise<boolean>;
+  listPayments(personId: string): Promise<Transaction[]>;
+}
+
+export class MemorySimulationStore implements SimulationStore {
+  private readonly reserves = new Map<string, Reserve>();
+  private readonly bonds = new Map<string, Bond>();
+  private readonly payments = new Map<string, Transaction[]>();
+
+  async getReserve(personId: string): Promise<Reserve | null> {
+    const reserve = this.reserves.get(personId);
+    return reserve ? { ...reserve } : null;
+  }
+
+  async saveReserve(reserve: Reserve): Promise<void> {
+    this.reserves.set(reserve.personId, { ...reserve });
+  }
+
+  async issueBond(bond: Bond): Promise<{ bond: Bond; created: boolean }> {
+    const existing = this.bonds.get(bond.certJti);
+    if (existing) return { bond: { ...existing }, created: false };
+    this.bonds.set(bond.certJti, { ...bond });
+    return { bond: { ...bond }, created: true };
+  }
+
+  async addRentPayment(transaction: Transaction & { dueDate: string }): Promise<boolean> {
+    const list = this.payments.get(transaction.personId) ?? [];
+    if (list.some((item) => item.category === "rent" && item.dueDate === transaction.dueDate)) return false;
+    this.payments.set(transaction.personId, [...list, { ...transaction }]);
+    return true;
+  }
+
+  async listPayments(personId: string): Promise<Transaction[]> {
+    return (this.payments.get(personId) ?? []).map((item) => ({ ...item }));
+  }
+}
+
+const SIM_PREFIX = "fianza:sim";
+
+export class UpstashSimulationStore implements SimulationStore {
+  constructor(private readonly redis: Redis) {}
+
+  async getReserve(personId: string): Promise<Reserve | null> {
+    return this.redis.get<Reserve>(`${SIM_PREFIX}:reserve:${personId}`);
+  }
+
+  async saveReserve(reserve: Reserve): Promise<void> {
+    await this.redis.set(`${SIM_PREFIX}:reserve:${reserve.personId}`, reserve);
+  }
+
+  // SET NX: two insurers clicking at once still get a single bond per certificate.
+  async issueBond(bond: Bond): Promise<{ bond: Bond; created: boolean }> {
+    const key = `${SIM_PREFIX}:bond:${bond.certJti}`;
+    if ((await this.redis.set(key, bond, { nx: true })) !== null) return { bond, created: true };
+    const existing = await this.redis.get<Bond>(key);
+    return existing ? { bond: existing, created: false } : { bond, created: true };
+  }
+
+  async addRentPayment(transaction: Transaction & { dueDate: string }): Promise<boolean> {
+    const won = await this.redis.set(`${SIM_PREFIX}:rent:${transaction.personId}:${transaction.dueDate}`, 1, { nx: true });
+    if (won === null) return false;
+    await this.redis.rpush(`${SIM_PREFIX}:payments:${transaction.personId}`, transaction);
+    return true;
+  }
+
+  async listPayments(personId: string): Promise<Transaction[]> {
+    return this.redis.lrange<Transaction>(`${SIM_PREFIX}:payments:${personId}`, 0, -1);
+  }
+}
+
 type Env = Readonly<Record<string, string | undefined>>;
 
-const globalStore = globalThis as typeof globalThis & { __fianzaCertificateStore?: CertificateStore };
+function redisFromEnv(env: Env): Redis | null {
+  const url = env.UPSTASH_REDIS_REST_URL;
+  const token = env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? new Redis({ url, token }) : null;
+}
+
+// globalThis survives Next.js hot reloads in development.
+const globalStores = globalThis as typeof globalThis & {
+  __fianzaCertificateStore?: CertificateStore;
+  __fianzaSimulationStore?: SimulationStore;
+};
 
 /** Upstash when its variables exist; otherwise one in-memory store per server process. */
 export function getCertificateStore(env: Env = process.env): CertificateStore {
-  const url = env.UPSTASH_REDIS_REST_URL;
-  const token = env.UPSTASH_REDIS_REST_TOKEN;
-  if (url && token) return new UpstashCertificateStore(new Redis({ url, token }));
-  // globalThis survives Next.js hot reloads in development.
-  globalStore.__fianzaCertificateStore ??= new MemoryCertificateStore();
-  return globalStore.__fianzaCertificateStore;
+  const redis = redisFromEnv(env);
+  if (redis) return new UpstashCertificateStore(redis);
+  globalStores.__fianzaCertificateStore ??= new MemoryCertificateStore();
+  return globalStores.__fianzaCertificateStore;
+}
+
+/** Upstash when its variables exist; otherwise one in-memory store per server process. */
+export function getSimulationStore(env: Env = process.env): SimulationStore {
+  const redis = redisFromEnv(env);
+  if (redis) return new UpstashSimulationStore(redis);
+  globalStores.__fianzaSimulationStore ??= new MemorySimulationStore();
+  return globalStores.__fianzaSimulationStore;
 }

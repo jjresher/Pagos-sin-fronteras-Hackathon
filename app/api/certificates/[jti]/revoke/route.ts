@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { revokeCertificate, withDefaultDeps } from "@/lib/certificate-service";
+import { revokeCertificate } from "@/lib/certificate-service";
+import { withDefaultDeps } from "@/lib/service";
 
 export async function POST(_request: Request, context: { params: Promise<{ jti: string }> }) {
   const { jti } = await context.params;
