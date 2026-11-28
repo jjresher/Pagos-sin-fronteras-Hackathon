@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ActionButton, ActionLink, ConfirmPanel, ErrorNotice, SummaryRow, SurfaceCard } from "@/components/demo-ui";
 import { formatCOP, formatUSD } from "@/lib/format";
 import type { Reserve, ReserveOverview, ReserveRequest } from "@/lib/types";
-import { postJson } from "../post-json";
+import { postJson } from "@/lib/post-json";
 
 type Operation = Exclude<ReserveRequest["action"], "release">;
 type Stage = "none" | "building" | "complete" | "locked";

@@ -77,6 +77,8 @@ export interface Bond {
   certJti: string;
   rentCOP: number;
   monthlyFeeCOP: number;
+  /** Percentage of the rent behind `monthlyFeeCOP`, from lib/rules.ts (María: 2). */
+  monthlyFeePct: number;
   status: "issued";
 }
 

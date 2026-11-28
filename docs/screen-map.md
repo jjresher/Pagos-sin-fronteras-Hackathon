@@ -1,6 +1,6 @@
 # Mapa de pantallas y estados · Fianza Belo
 
-Este mapa asigna los ocho pasos de `demo-script.md` a una superficie y a un estado observable. `/maria` ya tiene Compartir, Reserva y Pagar arriendo conectados a las rutas reales; en `/afianzadora` las acciones que faltan siguen deshabilitadas hasta que sus issues las conecten. Los datos visibles en estas vistas son simulados.
+Este mapa asigna los ocho pasos de `demo-script.md` a una superficie y a un estado observable. `/maria` ya tiene Compartir, Reserva y Pagar arriendo conectados a las rutas reales; `/afianzadora` tiene apertura, chat y emisión de fianza conectados, y cada acción está deshabilitada hasta abrir un certificado válido. Los datos visibles en estas vistas son simulados.
 
 | Paso | Ruta y estado | Acción principal / `data-testid` | Evidencia visible |
 | --- | --- | --- | --- |
@@ -9,7 +9,7 @@ Este mapa asigna los ocho pasos de `demo-script.md` a una superficie y a un esta
 | 3. Verificar | `/afianzadora`, código → cargando → válido o error | `open-certificate` | «Verificado por Belo», vigencia y solo claims autorizados; error para alterado, vencido, revocado o usado. |
 | 4. Preguntar | `/afianzadora`, certificado válido → respuesta | `chat-question`, `ask-belo` | Respuesta sobre canon; negativa a pagos por cliente y cualquier dato fuera del alcance. |
 | 5. Reserva | `/maria/reserva`, sin reserva → en construcción → completa → bloqueada; cada paso abre un resumen con confirmar/cancelar | `maria-reserve`, luego `start-reserve` → `confirm-reserve`, `start-contribute` → `confirm-contribute`, `start-lock` → `confirm-lock`; `cancel-operation`; estado en `reserve-status`, canon fijo en `reserve-rent` | «Canon del nuevo arriendo» y monto de API, contragarantía a favor de afianzadora, reserva en saldo y estado bloqueado. Cancelar no muta. |
-| 6. Fianza | `/afianzadora`, reserva bloqueada → emitida | `issue-bond` | Canon y prima devueltos por API, etiqueta de simulación. |
+| 6. Fianza | `/afianzadora`, certificado válido → canon → confirmación → emitida o error | `bond-rent-input`, `issue-bond` → `confirm-bond`, `cancel-bond`; resultado en `bond-issued` (`bond-rent`, `bond-fee`), error en `bond-error` | Canon, porcentaje y prima devueltos por API (María: 2 % · $40.000), etiqueta de simulación. Sin reserva bloqueada o con certificado inválido, muestra el error de la API y no emite. Cancelar no envía nada. |
 | 7. Arriendo | `/maria/arriendo`, resumen → confirmación → pagado (o «Estás al día») | `maria-rent`, luego `start-rent` → `confirm-rent`; `cancel-operation`; estado en `rent-status`, historial en `rent-on-time` | Medio Bre-B, canon de API y un mes adicional en el historial (36 de 36 → 37 de 37). Cancelar no muta. |
 | 8. Reuso | `/afianzadora`, código ya usado | `open-certificate` | Rechazo explícito «código ya usado» sin claims. |
 
