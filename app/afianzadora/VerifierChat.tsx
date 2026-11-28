@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { formatChatTrace } from "@/lib/format";
 import { MAX_CHAT_QUESTION_LENGTH } from "@/lib/rules";
-import type { ApiError, ChatResponse, ChatTraceItem } from "@/lib/types";
+import type { ChatResponse, ChatTraceItem } from "@/lib/types";
+import { postJson } from "@/lib/post-json";
 
 // The two questions of docs/demo-script.md.
 const SUGGESTED_QUESTIONS = [
@@ -27,16 +28,12 @@ export default function VerifierChat({ certificate }: { certificate: { jti: stri
     setPending(true);
     setError(null);
     try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jti: certificate.jti, question: text }),
-      });
-      const data: ChatResponse | ApiError = await response.json();
-      if ("error" in data) {
-        setError(data.error.message);
+      const response = await postJson<ChatResponse>("/api/chat", { jti: certificate.jti, question: text });
+      if (!response.ok) {
+        setError(response.message);
         return;
       }
+      const data = response.data;
       setExchanges((previous) => [...previous, { id: previous.length, question: text, answer: data.answer, trace: data.trace ?? [] }]);
       setDraft("");
     } catch {

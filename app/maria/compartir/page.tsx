@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { DemoFooter, SurfaceCard } from "@/components/demo-ui";
-import type { Metrics } from "@/lib/types";
+import type { CertificateCreateResponse, Metrics, RevokeResponse } from "@/lib/types";
+import { postJson } from "@/lib/post-json";
 
 type ScopeKey = keyof Metrics;
 
@@ -24,11 +25,7 @@ const SCOPE_OPTIONS: ScopeOption[] = [
 
 type Step = "selecting" | "consenting" | "generating" | "active" | "revoked";
 
-interface ActiveData {
-  accessCode: string;
-  jti: string;
-  expiresAt: string;
-}
+type ActiveData = Pick<CertificateCreateResponse, "accessCode" | "jti" | "expiresAt">;
 
 function formatExpiry(isoDate: string): string {
   const date = new Date(isoDate);
@@ -47,6 +44,7 @@ export default function CompartirPage() {
   const [copied, setCopied] = useState(false);
 
   function toggleScope(key: ScopeKey) {
+    setConsented(false);
     setSelectedScope((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -56,22 +54,19 @@ export default function CompartirPage() {
   }
 
   async function handleGenerate() {
+    if (!consented || selectedScope.size === 0 || loading) return;
     setStep("generating");
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/certificates", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ personId: "maria", scope: Array.from(selectedScope) }),
-      });
-      const data = await res.json();
-      if (!res.ok || "error" in data) {
-        setError(data?.error?.message ?? "Ocurrió un error. Intenta de nuevo.");
+      const result = await postJson<CertificateCreateResponse>("/api/certificates", { personId: "maria", scope: Array.from(selectedScope) });
+      if (!result.ok) {
+        setError(result.message);
         setStep("consenting");
         setLoading(false);
         return;
       }
+      const data = result.data;
       setActiveData({ accessCode: data.accessCode, jti: data.jti, expiresAt: data.expiresAt });
       setStep("active");
     } catch {
@@ -83,16 +78,15 @@ export default function CompartirPage() {
   }
 
   async function handleRevoke() {
-    if (!activeData) return;
+    if (!activeData || loading) return;
     const confirmed = window.confirm("¿Seguro que quieres revocar el acceso? El código dejará de funcionar.");
     if (!confirmed) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/certificates/${activeData.jti}/revoke`, { method: "POST" });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setError("No se pudo revocar el acceso. Intenta de nuevo.");
+      const result = await postJson<RevokeResponse>(`/api/certificates/${activeData.jti}/revoke`, {});
+      if (!result.ok) {
+        setError(result.message);
         setLoading(false);
         return;
       }
@@ -106,9 +100,14 @@ export default function CompartirPage() {
 
   async function handleCopy() {
     if (!activeData) return;
-    await navigator.clipboard.writeText(activeData.accessCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(activeData.accessCode);
+      setError(null);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("No se pudo copiar el código. Puedes seleccionarlo y copiarlo manualmente.");
+    }
   }
 
   function handleStartOver() {

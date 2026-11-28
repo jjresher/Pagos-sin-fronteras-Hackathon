@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { ApiError, CertificateClaims, CertificateOpenResponse, Metrics } from "@/lib/types";
+import type { CertificateClaims, CertificateOpenResponse, Metrics } from "@/lib/types";
+import { postJson } from "@/lib/post-json";
 
 type VerifyState = "idle" | "loading" | "valid" | "error";
 
@@ -66,25 +67,22 @@ export default function CertificateVerifier({ onVerified }: { onVerified?: (clai
   const [errorMessage, setErrorMessage] = useState<string>("");
 
   async function handleOpen() {
+    if (state === "loading" || !accessCode.trim()) return;
     setState("loading");
     setResult(null);
     setErrorMessage("");
     onVerified?.(null);
     try {
-      const res = await fetch("/api/certificates/open", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessCode: accessCode.trim() }),
-      });
-      const data: CertificateOpenResponse | ApiError = await res.json();
-      if ("error" in data) {
+      const response = await postJson<CertificateOpenResponse>("/api/certificates/open", { accessCode: accessCode.trim() });
+      if (!response.ok) {
         // Unknown code, empty input or server misconfiguration: the API explains it in Spanish.
-        setErrorMessage(data.error.message);
+        setErrorMessage(response.message);
         setState("error");
         return;
       }
+      const data = response.data;
       setResult(data);
-      if (data.valid) {
+      if (data.valid && data.claims) {
         setState("valid");
         onVerified?.(data.claims);
       } else {
