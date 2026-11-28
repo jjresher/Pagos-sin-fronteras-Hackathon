@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { CertificateOpenResponse, Metrics } from "@/lib/types";
+import type { ApiError, CertificateOpenResponse, Metrics } from "@/lib/types";
 
 type VerifyState = "idle" | "loading" | "valid" | "error";
 
@@ -28,6 +28,14 @@ function formatScopeItem(key: keyof Metrics, metrics: Partial<Metrics>): string 
     case "historyMonths": {
       const val = metrics.historyMonths;
       return val !== undefined ? `Historial: ${val} meses` : null;
+    }
+    case "monthsWithIncome": {
+      const val = metrics.monthsWithIncome;
+      return val !== undefined ? `Meses con ingresos: ${val}` : null;
+    }
+    case "topClientTenureMonths": {
+      const val = metrics.topClientTenureMonths;
+      return val !== undefined ? `Antigüedad con el cliente principal: ${val} meses` : null;
     }
     case "onTimePayments": {
       const val = metrics.onTimePayments;
@@ -66,7 +74,13 @@ export default function CertificateVerifier() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ accessCode: accessCode.trim() }),
       });
-      const data: CertificateOpenResponse = await res.json();
+      const data: CertificateOpenResponse | ApiError = await res.json();
+      if ("error" in data) {
+        // Unknown code, empty input or server misconfiguration: the API explains it in Spanish.
+        setErrorMessage(data.error.message);
+        setState("error");
+        return;
+      }
       setResult(data);
       if (data.valid) {
         setState("valid");
@@ -128,11 +142,12 @@ export default function CertificateVerifier() {
       {state === "valid" && result?.claims && (
         <div
           data-testid="certificate-valid"
+          role="status"
           className="rounded-2xl border border-[#236b4b] bg-[#eaf4ee] p-5 space-y-4"
         >
           <div className="flex items-center gap-2">
             <span className="text-[#236b4b] text-lg font-bold">✓</span>
-            <p className="font-semibold text-[#236b4b]">Verificado por Belo · verificación válida</p>
+            <p className="font-semibold text-[#236b4b]">Verificado por Belo · firma válida</p>
           </div>
           <div>
             <p className="text-sm font-semibold text-[#162a23]">{result.claims.name}</p>
@@ -153,7 +168,7 @@ export default function CertificateVerifier() {
 
       {/* error state */}
       {state === "error" && (
-        <div data-testid="certificate-error" className="rounded-2xl border border-[#e57373] bg-[#fdf0f0] p-5 space-y-4">
+        <div data-testid="certificate-error" role="alert" className="rounded-2xl border border-[#e57373] bg-[#fdf0f0] p-5 space-y-4">
           <p className="text-sm font-semibold text-[#b71c1c]">{errorMessage}</p>
           <button
             type="button"
