@@ -69,7 +69,7 @@ export interface ChatResponse { answer: string }
 | --- | --- | --- |
 | `GET /api/persons/:id/metrics` | — | `Metrics` |
 | `POST /api/certificates` | `{ personId, scope }` | `{ token, jti, accessCode, expiresAt }` |
-| `POST /api/certificates/open` | `{ accessCode }` | `{ claims, valid, reason? }` · `claims` es `null` si no es válido; `reason`: `tampered`, `expired`, `revoked`, `used` |
+| `POST /api/certificates/open` | `{ accessCode }` | `{ claims, valid, reason? }` · `claims` es `null` si no es válido; `reason`: `tampered`, `expired`, `revoked`, `used` · código inexistente: 404 `code_not_found` |
 | `POST /api/certificates/:jti/revoke` | — | `{ ok: true }` |
 | `GET /api/reserves/:personId` | — | `Reserve` |
 | `POST /api/reserves/:personId` | `{ action: 'create' \| 'contribute' \| 'lock' \| 'release', rentCOP?, amountUSD? }` | `Reserve` |
@@ -83,9 +83,28 @@ Mientras una ruta no exista, quien la consume usa un mock con exactamente esta f
 
 `lib/mocks/api.ts` expone `mockApi` con una función por cada ruta de la tabla. Devuelve objetos con las formas exportadas por `lib/types.ts`; es un adaptador local de contrato, no implementa rutas HTTP, firma, código de un uso, reglas ni movimientos de dinero. Los datos son ejemplos fijos y serán reemplazados por los issues de dominio y API. `lib/data/source.ts` es la única puerta al seed.
 
-Las rutas reales usarán un error HTTP uniforme `{ "error": { "code": string, "message": string } }`, con el estado HTTP correspondiente. El mock local lanza `Error` para personas inexistentes. `CertificateOpenResponse.claims` es `null` cuando `valid` es `false`; `reason` identifica `tampered`, `expired`, `revoked` o `used`.
+Las rutas reales usarán un error HTTP uniforme `{ "error": { "code": string, "message": string } }`, con el estado HTTP correspondiente. El mock local lanza `Error` para personas inexistentes y devuelve el `ApiError` `code_not_found` para un código que no existe. `CertificateOpenResponse.claims` es `null` cuando `valid` es `false`; `reason` identifica `tampered`, `expired`, `revoked` o `used`.
 
-TODO(decisión): definir la relación persistida entre token JWS, código y `jti`, el comportamiento tras reinicio local, y la representación del pago añadido al historial antes de implementar esas rutas. Las operaciones del mock no cambian estado.
+Códigos de error de las rutas de certificado:
+
+| Ruta | HTTP | `error.code` |
+| --- | --- | --- |
+| `POST /api/certificates` | 404 · 400 · 503 | `person_not_found` · `invalid_scope` (vacío o con claves que no son de `Metrics`) · `code_unavailable` |
+| `POST /api/certificates/open` | 404 · 400 | `code_not_found` · `invalid_request` (sin código) |
+| `POST /api/certificates/:jti/revoke` | 404 | `certificate_not_found` |
+| Las tres | 500 | `missing_signing_keys` (faltan las llaves en el entorno) · `internal_error` |
+
+`POST /api/certificates` responde 201. Un código desconocido no es `tampered`: `tampered` solo significa que la firma no coincide con el contenido.
+
+## Certificado: token, código y `jti`
+
+- `POST /api/certificates` calcula las métricas, firma un JWS ES256 con solo las del `scope` y genera un código de 6 caracteres. `exp` = `iat` + 7 días.
+- El servidor guarda por certificado `{ jti, accessCode, token, expiresAt }`, más las marcas de revocado y usado. El token solo lleva los claims que la persona autorizó; nunca movimientos.
+- `POST /api/certificates/open` busca el token por código y revisa, en este orden: firma (`tampered`), revocación (`revoked`), vencimiento (`expired`) y uso (`used`). Solo si todo pasa, marca el código como usado de forma atómica y devuelve los claims. Un código vencido o revocado no se consume.
+- El código acepta minúsculas, espacios y guiones al escribirlo.
+- Almacenamiento (`lib/store.ts`): Upstash Redis si existen sus dos variables; si no, memoria del proceso. En memoria, reiniciar el servidor borra los códigos: hay que generar uno nuevo. En Vercel hace falta Upstash, porque las instancias no comparten memoria.
+
+TODO(decisión): definir la representación del pago añadido al historial antes de implementar esa ruta. Las operaciones del mock no cambian estado.
 
 ## Variables de entorno (`.env.example`)
 `GEMINI_API_KEY`, `CERT_PRIVATE_KEY_PEM`, `CERT_PUBLIC_KEY_PEM`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `DEMO_MODE`.
