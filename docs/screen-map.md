@@ -1,0 +1,32 @@
+# Mapa de pantallas y estados · Fianza Belo
+
+Este mapa asigna los ocho pasos de `demo-script.md` a una superficie y a un estado observable. El esqueleto visual inicial de `/maria` y `/afianzadora` está implementado; las acciones siguen deshabilitadas hasta que los issues de flujo conecten APIs y confirmaciones. Los datos visibles en estas vistas son simulados.
+
+| Paso | Ruta y estado | Acción principal / `data-testid` | Evidencia visible |
+| --- | --- | --- | --- |
+| 1. Solicitud | `/afianzadora`, inicio | Código `access-code` | María freelance, sin codeudor; motivo para revisar otro tipo de evidencia. |
+| 2. Nivel y compartir | `/maria`, inicio → selección → consentimiento → código | `maria-share`, luego `share-consent`, `generate-code`, `revoke-code` | Nivel alto, métricas legibles, casillas de alcance, autorización expresa, código y vencimiento. Sin consentimiento no hay código. |
+| 3. Verificar | `/afianzadora`, código → cargando → válido o error | `open-certificate` | «Verificado por Belo», vigencia y solo claims autorizados; error para alterado, vencido, revocado o usado. |
+| 4. Preguntar | `/afianzadora`, certificado válido → respuesta | `chat-question`, `ask-belo` | Respuesta sobre canon; negativa a pagos por cliente y cualquier dato fuera del alcance. |
+| 5. Reserva | `/maria`, en construcción → resumen → confirmación → bloqueada | `maria-reserve`, `confirm-reserve`, `confirm-lock` | Monto de API, contragarantía a favor de afianzadora, reserva en saldo y estado bloqueado. Cancelar no muta. |
+| 6. Fianza | `/afianzadora`, reserva bloqueada → emitida | `issue-bond` | Canon y prima devueltos por API, etiqueta de simulación. |
+| 7. Arriendo | `/maria`, resumen → confirmación → pagado | `maria-rent`, `confirm-rent` | Medio Bre-B, canon de API y un mes adicional en el historial. Cancelar no muta. |
+| 8. Reuso | `/afianzadora`, código ya usado | `open-certificate` | Rechazo explícito «código ya usado» sin claims. |
+
+## Componentes base y adaptación
+
+- `SurfaceCard`: agrupa información de un solo paso. Variante oscura en María y clara en afianzadora.
+- `ActionButton`: altura mínima de 44 px, foco visible, estado deshabilitado. Los botones del esqueleto no ejecutan mutaciones.
+- `DemoFooter`: aviso fijo «Concepto para Belo · Hackathon 30X · datos simulados» en ambas apps.
+- `/maria`: móvil primero a 390 px, fondo casi negro, tarjetas carbón y verde en acciones. Las futuras pantallas internas usarán encabezado con regreso, secciones agrupadas y espacio para la barra inferior sin tapar controles.
+- `/afianzadora`: escritorio primero, solicitud y código en columna principal; preguntas y fianza en la secundaria. En móvil se apilan.
+
+## Estados transversales
+
+- Carga: acción deshabilitada y mensaje de espera; no duplicar solicitudes.
+- Error: causa comprensible y siguiente acción (corregir código, reintentar o generar otro); jamás revelar movimientos.
+- Vacío: explicar qué falta para continuar (autorización, certificado, reserva).
+- Confirmación de dinero: resumen previo y botones explícitos de confirmar/cancelar para crear, aportar, bloquear, liberar y pagar. No se envía mutación desde el resumen.
+- Accesibilidad: campos con `label`, botones ≥ 44 px, foco visible, contraste AA, estados comunicados con texto y no solo color.
+
+Los textos de botones y estados finales se concretarán en los issues de cada flujo, manteniendo estos identificadores de Playwright.
