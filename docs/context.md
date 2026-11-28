@@ -98,6 +98,7 @@ Todas puras, en `lib/metrics.ts`, sobre `getTransactions(personId)`; montos USD 
 - `historyMonths`: meses calendario entre la primera transacción y el mes actual, inclusive.
 - `monthsWithIncome`: meses con al menos una transacción `direction: 'in'` y `category: 'income'`.
 - `monthlyIncomeRangeCOP`: sobre los últimos 12 meses (o los disponibles), ingreso mensual en COP; límite inferior = P25 redondeado hacia abajo a múltiplos de 500.000; superior = P75 redondeado hacia arriba a múltiplos de 500.000.
+  La implementación usa percentiles con interpolación lineal y cuenta meses sin ingreso como cero. En la demo, la fecha de corte fija es el 30 de noviembre de 2026 para que el seed y los resultados sean reproducibles.
 - `onTimePayments`: entre transacciones con `dueDate`, `total` = cantidad y `onTime` = las de `date <= dueDate`.
 - `minMonthlyBalanceAvgCOP`: promedio, por mes, del saldo mínimo diario (COP + USD × `USD_COP`).
 - `topClientSharePct`: porcentaje del ingreso de los últimos 12 meses que viene del `counterparty` con más ingreso.
