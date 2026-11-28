@@ -30,7 +30,7 @@ Next.js (App Router) + TypeScript estricto + Tailwind · Gemini con `@google/gen
 - `lib/types.ts`: tipos compartidos. Es la fuente de verdad; no dupliques tipos en otros archivos
 - `lib/data/source.ts`: única puerta a los datos de una persona
 - `lib/data/seed.ts`: datos simulados con semilla fija
-- `lib/metrics.ts`, `lib/rules.ts`, `lib/certificate.ts`, `lib/store.ts`: lógica del dominio; `lib/certificate-service.ts` une firma, store y datos para las rutas de certificado
+- `lib/metrics.ts`, `lib/rules.ts`, `lib/certificate.ts`, `lib/store.ts`: lógica del dominio; `lib/certificate-service.ts` y `lib/simulation-service.ts` son la lógica de las rutas; `lib/service.ts`, sus dependencias y errores comunes
 - `lib/ai/`: cliente de Gemini, herramientas, prompts y caché de demo
 - `tests/`: unitarias en `tests/unit`, recorrido en `tests/e2e`
 

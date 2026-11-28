@@ -1,0 +1,174 @@
+import { randomUUID } from "node:crypto";
+import { loadVerifiedClaims } from "./certificate-service";
+import { getBalances, getHistory, getPerson } from "./data/source";
+import { calculateMetrics } from "./metrics";
+import { DEMO_AS_OF, monthlyBondFeeCOP, reserveMonths, reserveTargetUSD } from "./rules";
+import { getSimulationStore, type SimulationStore } from "./store";
+import { fail, readBody, type ServiceDeps, type ServiceResult } from "./service";
+import type { ApiError, Bond, Metrics, RentPayResponse, Reserve, ReserveRequest, Transaction } from "./types";
+
+const PERSON_NOT_FOUND = fail(404, "person_not_found", "No existe esta persona simulada.");
+const RESERVE_ACTIONS: ReadonlyArray<ReserveRequest["action"]> = ["create", "contribute", "lock", "release"];
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+// Compare money in cents so 0.1 + 0.2 style errors never block a lock.
+function toCents(usd: number): number {
+  return Math.round(usd * 100);
+}
+
+async function currentMetrics(personId: string, simulation: SimulationStore): Promise<Metrics> {
+  return calculateMetrics(await getHistory(personId, simulation), DEMO_AS_OF);
+}
+
+export async function getPersonMetrics(personId: string, simulation: SimulationStore = getSimulationStore()): Promise<Metrics | ApiError> {
+  if (!getPerson(personId)) return PERSON_NOT_FOUND.body;
+  return currentMetrics(personId, simulation);
+}
+
+export async function getReserve(personId: string, deps: ServiceDeps): Promise<ServiceResult<Reserve>> {
+  if (!getPerson(personId)) return PERSON_NOT_FOUND;
+  const reserve = await deps.simulation.getReserve(personId);
+  if (!reserve) return fail(404, "reserve_not_found", "Todavía no tienes una reserva.");
+  return { status: 200, body: reserve };
+}
+
+/**
+ * Reserve transitions: create → building → (contribute…) → lock when the target is met → release.
+ * The reserve stays in the person's own balance; contributions cannot exceed the target or the USD balance.
+ */
+export async function updateReserve(personId: string, input: unknown, deps: ServiceDeps): Promise<ServiceResult<Reserve>> {
+  if (!getPerson(personId)) return PERSON_NOT_FOUND;
+  const body = readBody(input);
+  const action = body.action as ReserveRequest["action"];
+  if (!RESERVE_ACTIONS.includes(action)) return fail(400, "invalid_action", "Acción no válida para la reserva.");
+  const reserve = await deps.simulation.getReserve(personId);
+
+  if (action === "create") {
+    if (!isPositiveInteger(body.rentCOP)) return fail(400, "invalid_rent", "Escribe el valor del canon en pesos.");
+    if (reserve && reserve.status !== "released") return fail(409, "reserve_exists", "Ya tienes una reserva en curso.");
+    const { level } = await currentMetrics(personId, deps.simulation);
+    const created: Reserve = {
+      personId,
+      rentCOP: body.rentCOP,
+      months: reserveMonths(level),
+      targetUSD: reserveTargetUSD(body.rentCOP, level),
+      savedUSD: 0,
+      status: "building",
+    };
+    await deps.simulation.saveReserve(created);
+    return { status: 201, body: created };
+  }
+
+  if (!reserve) return fail(404, "reserve_not_found", "Todavía no tienes una reserva.");
+
+  if (action === "contribute") {
+    if (reserve.status !== "building") return fail(409, "invalid_transition", "Solo puedes aportar mientras armas la reserva.");
+    const amount = body.amountUSD;
+    if (typeof amount !== "number" || !Number.isFinite(amount) || toCents(amount) <= 0) {
+      return fail(400, "invalid_amount", "Escribe un aporte mayor a US$0.");
+    }
+    const savedCents = toCents(reserve.savedUSD) + toCents(amount);
+    if (savedCents > toCents(reserve.targetUSD)) return fail(400, "exceeds_target", "Ese aporte supera la meta de tu reserva.");
+    if (savedCents > toCents(getBalances(personId)?.USD ?? 0)) return fail(400, "insufficient_balance", "No tienes saldo suficiente en dólares.");
+    const updated: Reserve = { ...reserve, savedUSD: savedCents / 100 };
+    await deps.simulation.saveReserve(updated);
+    return { status: 200, body: updated };
+  }
+
+  if (action === "lock") {
+    if (reserve.status !== "building") return fail(409, "invalid_transition", "Esta reserva no se puede bloquear.");
+    if (toCents(reserve.savedUSD) < toCents(reserve.targetUSD)) return fail(409, "reserve_incomplete", "Completa la meta antes de bloquear la reserva.");
+    const updated: Reserve = { ...reserve, status: "locked" };
+    await deps.simulation.saveReserve(updated);
+    return { status: 200, body: updated };
+  }
+
+  if (reserve.status !== "locked") return fail(409, "invalid_transition", "Solo puedes liberar una reserva bloqueada.");
+  const updated: Reserve = { ...reserve, status: "released" };
+  await deps.simulation.saveReserve(updated);
+  return { status: 200, body: updated };
+}
+
+const CERTIFICATE_ERRORS = {
+  not_found: fail(404, "certificate_not_found", "No existe este certificado."),
+  tampered: fail(403, "certificate_tampered", "La firma del certificado no es válida."),
+  revoked: fail(403, "certificate_revoked", "La persona revocó este certificado."),
+  expired: fail(403, "certificate_expired", "Este certificado venció."),
+} as const;
+
+/**
+ * Issues one simulated bond per certificate. Requires a valid certificate that shares
+ * `level`, and a locked reserve for the same rent. The fee comes from lib/rules.ts.
+ */
+export async function issueBond(input: unknown, deps: ServiceDeps): Promise<ServiceResult<Bond>> {
+  const body = readBody(input);
+  if (typeof body.jti !== "string" || body.jti.length === 0) return fail(400, "invalid_request", "Falta el certificado.");
+  if (!isPositiveInteger(body.rentCOP)) return fail(400, "invalid_rent", "Escribe el valor del canon en pesos.");
+
+  const verified = await loadVerifiedClaims(body.jti, deps);
+  if ("reason" in verified) return CERTIFICATE_ERRORS[verified.reason];
+  const { claims } = verified;
+  const level = claims.scope.includes("level") ? claims.metrics.level : undefined;
+  if (!level) return fail(403, "level_not_authorized", "La persona no autorizó compartir su nivel; no se puede cotizar.");
+
+  const reserve = await deps.simulation.getReserve(claims.sub);
+  if (!reserve || reserve.status !== "locked") return fail(409, "reserve_not_locked", "La reserva todavía no está completa y bloqueada.");
+  if (reserve.rentCOP !== body.rentCOP) return fail(400, "rent_mismatch", "El canon no coincide con el de la reserva.");
+
+  const { bond, created } = await deps.simulation.issueBond({
+    id: randomUUID(),
+    certJti: claims.jti,
+    rentCOP: body.rentCOP,
+    monthlyFeeCOP: monthlyBondFeeCOP(body.rentCOP, level, true),
+    status: "issued",
+  });
+  return { status: created ? 201 : 200, body: bond };
+}
+
+function addMonths(isoDate: string, months: number): string {
+  const [year, month, day] = isoDate.slice(0, 10).split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + months, day));
+  return date.toISOString().slice(0, 10);
+}
+
+function monthNumber(isoDate: string): number {
+  const [year, month] = isoDate.slice(0, 7).split("-").map(Number);
+  return year * 12 + month;
+}
+
+/**
+ * Pays the next rent installment by Bre-B, dated on the demo's "today". Only the
+ * installment due next month or earlier can be paid, so it is once per month.
+ */
+export async function payRent(input: unknown, deps: ServiceDeps): Promise<ServiceResult<RentPayResponse>> {
+  const personId = readBody(input).personId;
+  if (typeof personId !== "string" || !getPerson(personId)) return PERSON_NOT_FOUND;
+
+  const history = await getHistory(personId, deps.simulation);
+  const lastRent = history
+    .filter((item): item is Transaction & { dueDate: string } => item.category === "rent" && item.direction === "out" && Boolean(item.dueDate))
+    .sort((left, right) => left.dueDate.localeCompare(right.dueDate))
+    .at(-1);
+  if (!lastRent) return fail(409, "no_rent_history", "No hay un arriendo para pagar.");
+
+  const dueDate = addMonths(lastRent.dueDate, 1);
+  if (monthNumber(dueDate) > monthNumber(DEMO_AS_OF) + 1) return fail(409, "rent_already_paid", "Ya pagaste el arriendo de este mes.");
+
+  const transaction: Transaction & { dueDate: string } = {
+    id: `${personId}-${dueDate.slice(0, 7)}-rent-simulated`,
+    personId,
+    date: DEMO_AS_OF,
+    direction: "out",
+    amount: lastRent.amount,
+    currency: lastRent.currency,
+    channel: "BRE_B",
+    counterparty: lastRent.counterparty,
+    category: "rent",
+    dueDate,
+  };
+  if (!(await deps.simulation.addRentPayment(transaction))) return fail(409, "rent_already_paid", "Ya pagaste el arriendo de este mes.");
+  return { status: 201, body: { transaction, metrics: await currentMetrics(personId, deps.simulation) } };
+}

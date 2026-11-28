@@ -21,8 +21,13 @@ paths:
 - Abrir devuelve `valid: false` con `reason` = `tampered`, `expired`, `revoked` o `used`.
 - El servidor solo guarda `jti`, código, el token firmado (solo claims autorizados), vencimiento, estado de revocación y uso. Nunca guarda ni expone movimientos al verificador.
 
+## Estado simulado (`lib/simulation-service.ts`)
+- Reserva: `create` → `building` → `contribute` (sin pasar la meta ni el saldo USD) → `lock` con la meta completa → `release`. Siempre en el saldo de la persona.
+- Fianza: certificado válido + `level` autorizado + reserva `locked` del mismo canon. Una por `jti`.
+- Pago: la cuota siguiente, por Bre-B, fecha `DEMO_AS_OF`, una vez por mes. Las métricas leen `getHistory` (seed + pagos simulados).
+
 ## Datos
-- `lib/data/source.ts` expone `getPerson`, `getTransactions`, `getBalances`. Hoy lee el seed; mañana podría leer la API de Belo sin tocar nada más.
+- `lib/data/source.ts` expone `getPerson`, `getTransactions`, `getBalances` y `getHistory` (seed + pagos simulados). Hoy lee el seed; mañana podría leer la API de Belo sin tocar nada más.
 - El seed usa semilla fija: mismas personas y mismos números en cada corrida. Personas en `docs/idea.md`.
 
 ## Pruebas obligatorias

@@ -92,9 +92,13 @@ Códigos de error de las rutas de certificado:
 | `POST /api/certificates` | 404 · 400 · 503 | `person_not_found` · `invalid_scope` (vacío o con claves que no son de `Metrics`) · `code_unavailable` |
 | `POST /api/certificates/open` | 404 · 400 | `code_not_found` · `invalid_request` (sin código) |
 | `POST /api/certificates/:jti/revoke` | 404 | `certificate_not_found` |
-| Las tres | 500 | `missing_signing_keys` (faltan las llaves en el entorno) · `internal_error` |
+| `GET /api/reserves/:personId` | 404 | `person_not_found` · `reserve_not_found` (todavía no hay reserva) |
+| `POST /api/reserves/:personId` | 400 · 404 · 409 | `invalid_action` · `invalid_rent` · `invalid_amount` · `exceeds_target` · `insufficient_balance` · `person_not_found` · `reserve_not_found` · `reserve_exists` · `invalid_transition` · `reserve_incomplete` |
+| `POST /api/bonds` | 400 · 403 · 404 · 409 | `invalid_request` · `invalid_rent` · `rent_mismatch` · `certificate_tampered` · `certificate_revoked` · `certificate_expired` · `level_not_authorized` · `certificate_not_found` · `reserve_not_locked` |
+| `POST /api/rent/pay` | 404 · 409 | `person_not_found` · `rent_already_paid` · `no_rent_history` |
+| Todas las anteriores | 500 | `missing_signing_keys` (faltan las llaves; solo rutas que firman o verifican) · `internal_error` |
 
-`POST /api/certificates` responde 201. Un código desconocido no es `tampered`: `tampered` solo significa que la firma no coincide con el contenido.
+`POST /api/certificates`, `create` de reserva, la primera emisión de fianza y el pago responden 201. Un código desconocido no es `tampered`: `tampered` solo significa que la firma no coincide con el contenido.
 
 ## Certificado: token, código y `jti`
 
@@ -104,7 +108,15 @@ Códigos de error de las rutas de certificado:
 - El código acepta minúsculas, espacios y guiones al escribirlo.
 - Almacenamiento (`lib/store.ts`): Upstash Redis si existen sus dos variables; si no, memoria del proceso. En memoria, reiniciar el servidor borra los códigos: hay que generar uno nuevo. En Vercel hace falta Upstash, porque las instancias no comparten memoria.
 
-TODO(decisión): definir la representación del pago añadido al historial antes de implementar esa ruta. Las operaciones del mock no cambian estado.
+## Reserva, fianza y pago simulados
+
+- **Reserva** (`lib/simulation-service.ts`): `create` (con `rentCOP` entero) → `building`; `contribute` suma `amountUSD` sin pasar la meta ni el saldo en USD de la persona; `lock` solo con la meta completa; `release` solo desde `locked`. Se puede crear otra solo después de liberar. Meses y meta salen de `reserveMonths` y `reserveTargetUSD` según el nivel calculado. María: 1 canon = US$500.
+- **Fianza:** exige un certificado válido (firma, sin revocar, sin vencer; que el código ya se haya usado no importa), que `level` esté en el `scope` y una reserva `locked` de la persona con el mismo `rentCOP`. Prima de `monthlyBondFeeCOP` con reserva bloqueada. María: 2 % = $40.000. Una fianza por `jti`: repetir la llamada devuelve la misma (200).
+- **Pago de arriendo:** paga la cuota siguiente a la última del historial, por Bre-B, con fecha `DEMO_AS_OF`, mismo monto e inmobiliaria del último arriendo. Solo se puede pagar la cuota que vence el mes siguiente o antes, así que es una vez por mes; repetir responde 409. El saldo del seed no cambia.
+- **Historial:** `getHistory` en `lib/data/source.ts` devuelve el seed más los pagos simulados. Métricas, certificados nuevos y `/maria` lo usan, así que un pago se ve en el siguiente certificado (María: pagos a tiempo de 36/36 a 37/37).
+- El estado vive en el mismo almacenamiento que los certificados: memoria o Upstash. Reiniciar el servidor en memoria borra reservas, fianzas y pagos.
+
+Las operaciones del mock no cambian estado.
 
 ## Variables de entorno (`.env.example`)
 `GEMINI_API_KEY`, `CERT_PRIVATE_KEY_PEM`, `CERT_PUBLIC_KEY_PEM`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `DEMO_MODE`.
