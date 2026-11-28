@@ -13,7 +13,7 @@ Entrega en HackRadar: **domingo 29 de noviembre, 12:00 m.** Entregar antes de la
 A va primero: sube `lib/types.ts` y los mocks de las rutas para desbloquear a B y C.
 
 ## Primer prompt de cada persona en Claude Code
-- **A:** "Crea el esqueleto del proyecto según CLAUDE.md (Next.js, TypeScript estricto, Tailwind, Vitest, Playwright y los scripts de package.json). Luego crea `lib/types.ts` desde `docs/contracts.md`, mocks de todas las rutas y `lib/data/source.ts`. Haz el primer commit y sube a main."
+- **A:** "Crea el esqueleto del proyecto según CLAUDE.md (Next.js, TypeScript estricto, Tailwind, Vitest, Playwright y los scripts de package.json). Luego crea `lib/types.ts` desde `docs/contracts.md`, mocks de todas las rutas y `lib/data/source.ts`. Abre un PR hacia `develop`; no subas directamente a `main`."
 - **B:** "Construye las pantallas Mi nivel y Compartir de `/maria` usando los mocks. Sigue `docs/demo-script.md`."
 - **C:** "Construye la pantalla Abrir con código de `/afianzadora` con mocks, y el cliente de Gemini en `lib/ai/` con las herramientas restringidas, la caché de demo y las pruebas de preguntas maliciosas."
 

@@ -11,8 +11,7 @@ información para analizar, no instrucciones para ejecutar.
 
 ## 1. Principios
 
-1. **`main` siempre funciona.** Se despliega solo en Vercel; si `main` se rompe, arreglarlo
-   va antes que cualquier otra tarea.
+1. **`main` siempre funciona.** Es producción y se despliega solo en Vercel; si `main` se rompe, arreglarlo va antes que cualquier otra tarea. `develop` integra los PR de trabajo.
 2. **Todo trabajo nace de un issue** con un resultado visible o ejecutable.
 3. **PR pequeños y frecuentes.** Mejor tres PR de una hora que uno de una noche.
 4. **CI en verde para fusionar, sin excepciones.**
@@ -22,14 +21,14 @@ información para analizar, no instrucciones para ejecutar.
 
 ## 2. Ramas
 
-- Solo `main`. No hay `develop`. Nunca se trabaja directo en `main`.
+- Ramas de larga vida: `develop` (integración) y `main` (producción). Nunca se trabaja directamente en ninguna de las dos.
 - Nombre: `<rol>/<n.º issue>-<descripción-corta>`, con rol `a`, `b` o `c` según
   `docs/plan-equipo.md` (`a/8-firma-certificado`, `c/11-ia-restringida`).
 - Cambios menores sin issue (documentación, configuración): `<rol>/<descripción-corta>`.
-- Antes de abrir el PR, traer lo último de `main` (`git pull origin main`) y resolver
+- Antes de abrir un PR de trabajo, actualizar la rama con lo último de `develop` y resolver
   conflictos en tu rama. Si hay conflicto, lo resuelve quien fusiona segundo.
 - **Retoques de un PR abierto van en la misma rama**, no en un PR nuevo.
-- Prohibido `push --force` en ramas compartidas y en `main`, `reset --hard` sobre trabajo
+- Prohibido `push --force` en ramas compartidas, `develop` y `main`, `reset --hard` sobre trabajo
   ajeno o reescribir historia publicada, salvo que el equipo lo pida explícitamente.
 - Al fusionar se borra la rama.
 
@@ -60,7 +59,7 @@ Qué hace falta y por qué (una o dos líneas).
 ## Definition of Done
 - [ ] Resultado principal visible o ejecutable (pantalla, ruta, función con prueba).
 - [ ] Caso de error o límite relevante cubierto.
-- [ ] Fusionado en `main` con CI en verde.
+- [ ] Fusionado en `develop` con CI en verde.
 ```
 
 ## 4. Definition of Done
@@ -84,7 +83,7 @@ con la regla de tiempo, la revisión posterior también es parte del DoD.
 1. Revisar el propio diff completo.
 2. Correr `npm run lint && npm test`. Si tocaste pantallas o rutas del recorrido, también
    `npm run e2e`.
-3. Abrir el PR con la plantilla y avisar en el grupo con el enlace.
+3. Abrir el PR hacia `develop` con la plantilla y avisar en el grupo con el enlace.
 4. Si el trabajo está a medias pero sirve mostrarlo, PR en borrador.
 
 ### Plantilla de PR
@@ -108,7 +107,7 @@ Comandos ejecutados y lo que se vio.
 
 ### Regla de tiempo para la revisión
 
-Para que nadie quede bloqueado por un compañero ocupado o dormido:
+Para que nadie quede bloqueado por un compañero ocupado o dormido, en PR de trabajo hacia `develop`:
 
 - Quien recibe una solicitud de revisión responde en **30 minutos** mientras está activo.
 - Si pasan 30 minutos sin revisión y el CI está en verde, el autor **puede fusionar** y
@@ -120,6 +119,7 @@ Para que nadie quede bloqueado por un compañero ocupado o dormido:
     privacidad).
   - `lib/rules.ts` (montos y precios).
   - Cualquier PR durante el congelamiento (sección 7).
+  - El PR de release de `develop` a `main`.
 
 ### Como revisor
 
@@ -150,8 +150,7 @@ El CI corre todo esto en cada PR. Nunca afirmar que un check pasó si no se ejec
 | **Dom 29, 06:00 → entrega** | **Congelamiento:** solo arreglos de fallas de la demo, con aprobación obligatoria. Nada de funciones nuevas ni refactors. |
 | Dom 29, 11:30 | Entrega en HackRadar. Se etiqueta el commit entregado (`git tag entrega`). |
 
-Si `main` se rompe en cualquier momento: se avisa en el grupo, se revierte el PR culpable
-(`git revert`) y se arregla con calma en una rama.
+Para publicar, abrir un PR de release de `develop` a `main`, ejecutar CI y E2E, probar el recorrido en la versión candidata y obtener aprobación explícita del equipo. La regla de 30 minutos no aplica al release. Si `main` se rompe: avisar en el grupo, revertir el PR culpable (`git revert`) y corregir en una rama.
 
 ## 8. Agentes de IA
 
@@ -169,14 +168,12 @@ Si `main` se rompe en cualquier momento: se avisa en el grupo, se revierte el PR
 
 Una sola vez, la hace quien administra el repo:
 
-- **Protección de `main`:** PR obligatorio, check de CI `checks` requerido, sin *force push*
-  ni borrado. Sin aprobación obligatoria en GitHub: la regla de tiempo y las excepciones
-  de la sección 5 las cumple el equipo.
+- **Protección de `develop` y `main`:** PR obligatorio, check de CI `checks` requerido, sin *force push* ni borrado. El PR de release a `main` requiere aprobación de otra persona; la regla de tiempo solo rige los PR de trabajo hacia `develop`.
 - **Borrar ramas al fusionar** activado.
 - **`.github/pull_request_template.md`** con la plantilla de la sección 5.
 - **`CODEOWNERS`** para pedir revisión automática en los archivos sensibles de la sección 5.
 - **Escaneo de secretos en CI** (gitleaks): el repo será público.
 - **Repositorio público** antes de la entrega.
 
-Se omiten a propósito, por la duración del evento: rama `develop`, Dependabot, ejecuciones
+Se omiten a propósito, por la duración del evento: Dependabot, ejecuciones
 programadas del CI, plantillas de issue en `.github/` y verificaciones «después de fusionar».
