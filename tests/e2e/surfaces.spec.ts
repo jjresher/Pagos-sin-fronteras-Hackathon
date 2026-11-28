@@ -19,6 +19,10 @@ test("insurer shell labels access code and keeps unimplemented verification disa
   await page.goto("/afianzadora");
   await expect(page.getByLabel("Código de acceso")).toBeVisible();
   await expect(page.getByTestId("open-certificate")).toBeDisabled();
+  // The chat turns on only after a valid certificate is open.
+  await expect(page.getByLabel("Tu pregunta")).toBeDisabled();
+  await expect(page.getByTestId("ask-belo")).toBeDisabled();
+  await expect(page.getByTestId("suggested-rent")).toBeDisabled();
   await expect(page.getByText("Concepto para Belo · Hackathon 30X · datos simulados")).toBeVisible();
 });
 

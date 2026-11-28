@@ -85,6 +85,12 @@ export function calculateMetrics(allTransactions: readonly Transaction[], asOf: 
   };
 }
 
-export function incomeVsRent(metrics: Metrics, rentCOP: number, multiple: number): boolean {
-  return metrics.monthlyIncomeRangeCOP[0] >= rentCOP * multiple;
+/** Monthly income a rent requires under the country rule (for example, 2× the rent in CO). */
+export function requiredIncomeCOP(rentCOP: number, multiple: number): number {
+  return rentCOP * multiple;
+}
+
+/** Uses the lower bound of the range on purpose: the conservative reading an insurer expects. */
+export function incomeVsRent(metrics: Pick<Metrics, "monthlyIncomeRangeCOP">, rentCOP: number, multiple: number): boolean {
+  return metrics.monthlyIncomeRangeCOP[0] >= requiredIncomeCOP(rentCOP, multiple);
 }

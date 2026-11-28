@@ -142,7 +142,7 @@ No somos abogados. `[verificado]` indica que la norma existe y dice esto según 
 
 Dos usos, ambos con Gemini (`lib/ai/`), ambos sin calcular números:
 1. **Explicaciones para María:** redacta "qué te suma" y "qué mejorar" a partir de `Metrics` ya calculadas. Tono cercano, frases cortas, sin jerga.
-2. **Verificador ("Pregúntale a Belo"):** responde a la afianzadora usando solo `incomeVsRent`, `incomeRange`, `onTimePayments`, `historyMonths`, `level`, sobre los claims del certificado verificado.
+2. **Verificador ("Pregúntale a Belo"):** responde a la afianzadora usando solo `incomeVsRent`, `incomeRange`, `onTimePayments`, `historyMonths`, `level` y `topClientShare` (porcentaje del cliente principal, solo si María lo comparte), sobre los claims del certificado verificado.
 
 Comportamiento esperado del verificador:
 

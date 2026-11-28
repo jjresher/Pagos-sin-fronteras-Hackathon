@@ -1,4 +1,5 @@
 // Display formats shared by the interfaces: `$2.000.000`, `US$500` and dates in Colombian Spanish.
+import type { ChatTraceItem, VerifierToolName } from "./types";
 
 export function formatCOP(value: number): string {
   return `$${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 }).format(value)}`;
@@ -17,4 +18,25 @@ export function formatDate(isoDate: string): string {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+const TRACE_LABELS: Readonly<Record<VerifierToolName, string>> = {
+  incomeVsRent: "ingreso vs canon",
+  incomeRange: "rango de ingreso",
+  onTimePayments: "pagos a tiempo",
+  historyMonths: "meses de historial",
+  level: "nivel",
+  topClientShare: "concentración por cliente",
+};
+
+/**
+ * Small line under an AI answer: `Usó: ingreso vs canon · regla 2× · dato firmado`.
+ * The label already says "canon", so the rule drops its "el canon" ending.
+ */
+export function formatChatTrace(trace: readonly ChatTraceItem[]): string {
+  if (trace.length === 0) return "Usó: ningún dato del certificado";
+  const labels = [...new Set(trace.map((item) => TRACE_LABELS[item.tool]))];
+  const rules = [...new Set(trace.flatMap((item) => (item.rule ? [`regla ${item.rule.replace(/\s+el canon$/, "")}`] : [])))];
+  const sources = [...new Set(trace.map((item) => item.source))];
+  return `Usó: ${[...labels, ...rules, ...sources].join(" · ")}`;
 }

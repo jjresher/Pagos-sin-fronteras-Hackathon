@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { loadVerifiedClaims } from "./certificate-service";
+import { CERTIFICATE_ERRORS, loadVerifiedClaims } from "./certificate-service";
 import { getBalances, getHistory, getPerson } from "./data/source";
 import { calculateMetrics } from "./metrics";
 import { DEMO_AS_OF, monthlyBondFeeCOP, reserveMonths, reserveTargetUSD } from "./rules";
@@ -93,13 +93,6 @@ export async function updateReserve(personId: string, input: unknown, deps: Serv
   await deps.simulation.saveReserve(updated);
   return { status: 200, body: updated };
 }
-
-const CERTIFICATE_ERRORS = {
-  not_found: fail(404, "certificate_not_found", "No existe este certificado."),
-  tampered: fail(403, "certificate_tampered", "La firma del certificado no es válida."),
-  revoked: fail(403, "certificate_revoked", "La persona revocó este certificado."),
-  expired: fail(403, "certificate_expired", "Este certificado venció."),
-} as const;
 
 /**
  * Issues one simulated bond per certificate. Requires a valid certificate that shares

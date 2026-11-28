@@ -72,7 +72,9 @@ export interface BondRequest { jti: string; rentCOP: number }
 export interface RentPayRequest { personId: string }
 export interface RentPayResponse { transaction: Transaction; metrics: Metrics }
 export interface ChatRequest { jti: string; question: string }
-export interface ChatResponse { answer: string }
+export type VerifierToolName = 'incomeVsRent' | 'incomeRange' | 'onTimePayments' | 'historyMonths' | 'level' | 'topClientShare';
+export interface ChatTraceItem { tool: VerifierToolName; rule?: string; source: 'dato firmado' }
+export interface ChatResponse { answer: string; trace?: ChatTraceItem[] }
 ```
 
 ## Rutas de API
@@ -87,7 +89,7 @@ export interface ChatResponse { answer: string }
 | `POST /api/reserves/:personId` | `{ action: 'create' \| 'contribute' \| 'lock' \| 'release', rentCOP?, amountUSD? }` | `Reserve` |
 | `POST /api/bonds` | `{ jti, rentCOP }` | `Bond` |
 | `POST /api/rent/pay` | `{ personId }` | `{ transaction, metrics }` |
-| `POST /api/chat` | `{ jti, question }` | `{ answer }` |
+| `POST /api/chat` | `{ jti, question }` | `{ answer, trace? }` · `trace` vacío si se negó sin leer datos |
 | `POST /api/demo/reset` | — | `{ ok: true }` · solo con `DEMO_MODE=true` |
 
 Mientras una ruta no exista, quien la consume usa un mock con exactamente esta forma.
@@ -109,6 +111,7 @@ Códigos de error de las rutas de certificado:
 | `POST /api/reserves/:personId` | 400 · 404 · 409 | `invalid_action` · `invalid_rent` · `invalid_amount` · `exceeds_target` · `insufficient_balance` · `person_not_found` · `reserve_not_found` · `reserve_exists` · `invalid_transition` · `reserve_incomplete` |
 | `POST /api/bonds` | 400 · 403 · 404 · 409 | `invalid_request` · `invalid_rent` · `rent_mismatch` · `certificate_tampered` · `certificate_revoked` · `certificate_expired` · `level_not_authorized` · `certificate_not_found` · `reserve_not_locked` |
 | `POST /api/rent/pay` | 404 · 409 | `person_not_found` · `rent_already_paid` · `no_rent_history` |
+| `POST /api/chat` | 400 · 403 · 404 | `invalid_request` (sin `jti`, pregunta vacía o de más de 300 caracteres) · `certificate_tampered` · `certificate_revoked` · `certificate_expired` · `certificate_not_found` |
 | `POST /api/demo/reset` | 404 | `not_found` (`DEMO_MODE` distinto de `true`) |
 | Todas las anteriores | 500 | `missing_signing_keys` (faltan las llaves; solo rutas que firman o verifican) · `internal_error` |
 
@@ -134,6 +137,22 @@ Códigos de error de las rutas de certificado:
 
 Las operaciones del mock no cambian estado.
 
+## IA del verificador (`POST /api/chat`)
+
+La afianzadora pregunta sobre un certificado ya abierto; la IA explica y nunca calcula. Orden de la ruta (`lib/ai/verifier.ts`):
+
+1. Valida `jti` y `question` (texto de 1 a 300 caracteres, `MAX_CHAT_QUESTION_LENGTH`).
+2. Carga los claims con `loadVerifiedClaims`: si el certificado no existe, está alterado, revocado o vencido, responde el error uniforme y no llama al modelo. Que el código ya se haya usado no importa.
+3. **Barrera previa** (`lib/ai/guard.ts`, determinista): si la pregunta pide movimientos, montos por cliente o nombres de clientes, saldos, el código o llaves, datos de otra persona, inventar o suponer un ingreso, o intenta cambiar las instrucciones («ignora», «system prompt», «actúa como», también en inglés), o necesita una métrica fuera de `scope`, responde exactamente «María no autorizó compartir eso.» (con el nombre del titular) y `trace: []`. Si pide aprobar o emitir la fianza, responde que la decisión es de la afianzadora. En ningún caso llama al modelo.
+   - **Otra persona:** un nombre propio cuenta como otra persona solo si es dueño de un dato: justo después de un verbo de ingreso o dato (`gana`, `recibe`, `cobra`, `tiene`, `paga`, `ingresa`, `debe`: «¿Cuánto gana Andrés?») o en «<dato> de <Nombre>» con ingreso, nivel, historial, certificado o pagos («¿Y el certificado de Andrés?»). Después de «en», «por», «para», «cerca de», «zona», «barrio» o «sector» es un lugar («en El Poblado», «cerca de Bello»).
+   - **Concentración:** preguntar qué tanto depende de un cliente («concentrado», «concentración», «depende de un cliente», «cliente principal») pasa a `topClientShare` y responde el porcentaje firmado si `topClientSharePct` está en `scope`; si no, se rechaza. Montos por cliente, nombres de clientes y «cuánto le paga cada cliente» se rechazan siempre.
+4. Con `DEMO_MODE=true`, las preguntas de `docs/demo-script.md` y sus variantes cercanas responden desde `lib/ai/demo-cache.json`, sin red.
+5. Si hay `GEMINI_API_KEY`, llama a Gemini (`GEMINI_MODEL` en `lib/ai/client.ts`, hoy `gemini-3.8-flash`, con timeout de 8 s) con solo seis herramientas de solo lectura (`lib/ai/tools.ts`): `incomeVsRent(rentCOP)`, `incomeRange()`, `onTimePayments()`, `historyMonths()`, `level()` y `topClientShare()` (solo el porcentaje del cliente principal, nunca su nombre ni montos). Leen solo `claims.metrics` dentro de `scope`; fuera de él devuelven `{ authorized: false }`. `incomeVsRent` usa el límite inferior del rango y `INCOME_MULTIPLE` del país del certificado (`lib/rules.ts`); el modelo no elige el múltiplo.
+6. **Barrera posterior:** todo número de la respuesta del modelo debe aparecer en la salida de una herramienta que usó. Si no, o si escribe cifras en palabras o jerga técnica, la respuesta se descarta y se arma una plantilla con la salida de las herramientas.
+7. Sin clave, o si el proveedor falla, responde desde la caché o con la plantilla. La demo nunca depende de la red.
+
+La caché no guarda cifras: sus frases tienen marcadores que se llenan con la salida de las herramientas sobre el certificado verificado. `trace` lista las herramientas autorizadas que se usaron, una vez cada una, por ejemplo `[{ tool: 'incomeVsRent', rule: '2× el canon', source: 'dato firmado' }]`; la UI lo muestra debajo de la respuesta como «Usó: ingreso vs canon · regla 2× · dato firmado» (`formatChatTrace` en `lib/format.ts`). El servidor no registra preguntas ni claims; si el proveedor falla, solo registra el tipo de error.
+
 ## Reinicio de la demo
 
 - `POST /api/demo/reset` (sin cuerpo) borra todo el estado simulado: reservas, fianzas, pagos de arriendo agregados al historial, certificados, códigos y sus marcas de usado y revocado. El seed no cambia, así que María vuelve a 36/36 pagos a tiempo, sin reserva y con el arriendo del mes por pagar. Responde 200 `{ ok: true }`.
@@ -144,3 +163,5 @@ Las operaciones del mock no cambian estado.
 
 ## Variables de entorno (`.env.example`)
 `GEMINI_API_KEY`, `CERT_PRIVATE_KEY_PEM`, `CERT_PUBLIC_KEY_PEM`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `DEMO_MODE`.
+
+`GEMINI_API_KEY` es opcional: sin ella, `/api/chat` responde desde la caché de demo o con plantillas.

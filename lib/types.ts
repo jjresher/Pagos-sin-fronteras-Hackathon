@@ -99,4 +99,20 @@ export interface BondRequest { jti: string; rentCOP: number }
 export interface RentPayRequest { personId: string }
 export interface RentPayResponse { transaction: Transaction; metrics: Metrics }
 export interface ChatRequest { jti: string; question: string }
-export interface ChatResponse { answer: string }
+
+/** Read-only tools the verifier AI can use; all of them read only the signed, in-scope metrics. */
+export type VerifierToolName = "incomeVsRent" | "incomeRange" | "onTimePayments" | "historyMonths" | "level" | "topClientShare";
+
+/** One tool behind an answer, for example `{ tool: "incomeVsRent", rule: "2× el canon", source: "dato firmado" }`. */
+export interface ChatTraceItem {
+  tool: VerifierToolName;
+  /** Rule from lib/rules.ts that the tool applied, when there is one. */
+  rule?: string;
+  source: "dato firmado";
+}
+
+export interface ChatResponse {
+  answer: string;
+  /** Tools used for the answer; empty when it was refused before reading any data. */
+  trace?: ChatTraceItem[];
+}

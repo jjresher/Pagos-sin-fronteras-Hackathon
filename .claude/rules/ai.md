@@ -8,7 +8,7 @@ paths:
 # Reglas de la IA
 
 - Proveedor: Gemini con `@google/genai`, clave en `GEMINI_API_KEY`. Modelo Flash más reciente disponible; el nombre va en una sola constante en `lib/ai/client.ts`.
-- La IA del verificador solo puede usar estas herramientas, todas sobre los claims del certificado ya verificado: `incomeVsRent(rentCOP, multiple)`, `incomeRange()`, `onTimePayments()`, `historyMonths()`, `level()`. No crees herramientas que devuelvan movimientos, saldos exactos, montos por cliente ni nombres de clientes.
+- La IA del verificador solo puede usar estas herramientas, todas sobre los claims del certificado ya verificado: `incomeVsRent(rentCOP)` (el múltiplo sale de `INCOME_MULTIPLE` del país del certificado; el modelo no lo elige), `incomeRange()`, `onTimePayments()`, `historyMonths()`, `level()` y `topClientShare()` (solo el porcentaje firmado que aporta el cliente principal, si `topClientSharePct` está en `scope`). No crees herramientas que devuelvan movimientos, saldos exactos, montos por cliente ni nombres de clientes.
 - Si la pregunta pide algo fuera de `scope` del certificado, responde: "María no autorizó compartir eso." (con el nombre del titular).
 - La IA no calcula ni reescribe números: los copia del resultado de la herramienta.
 - Respuestas cortas, en español, sin jerga cripto.

@@ -41,6 +41,14 @@ export async function createCertificate(input: unknown, deps: ServiceDeps): Prom
   return fail(503, "code_unavailable", "No pudimos generar un código. Intenta de nuevo.");
 }
 
+/** Uniform errors for routes that act on a certificate by jti (bond, chat). */
+export const CERTIFICATE_ERRORS = {
+  not_found: fail(404, "certificate_not_found", "No existe este certificado."),
+  tampered: fail(403, "certificate_tampered", "La firma del certificado no es válida."),
+  revoked: fail(403, "certificate_revoked", "La persona revocó este certificado."),
+  expired: fail(403, "certificate_expired", "Este certificado venció."),
+} as const;
+
 /**
  * Loads a certificate by jti and checks signature, revocation and expiry.
  * Single use applies to the access code, not here: an insurer that opened the

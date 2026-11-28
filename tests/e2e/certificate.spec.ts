@@ -32,8 +32,22 @@ test("María shares a code that the insurer can open only once", async ({ browse
   await expect(certificate).not.toContainText("Saldo mínimo");
   await expect(certificate).not.toContainText("Concentración");
 
+  // Script step 4, with DEMO_MODE=true: both answers come from the demo cache, without the network.
+  await insurer.getByTestId("chat-question").fill("¿Le alcanza para un canon de $2.000.000?");
+  await insurer.getByTestId("ask-belo").click();
+  const answers = insurer.getByTestId("chat-answer");
+  await expect(answers.nth(0)).toHaveText("Sí. Su ingreso mensual verificado está entre $8.000.000 y $10.500.000, al menos 2 veces un canon de $2.000.000.");
+  await expect(insurer.getByTestId("chat-trace").nth(0)).toHaveText("Usó: ingreso vs canon · regla 2× · dato firmado");
+  await expect(insurer.getByTestId("chat-question")).toHaveValue("");
+
+  await insurer.getByTestId("suggested-clients").click();
+  await expect(answers.nth(1)).toHaveText("María no autorizó compartir eso.");
+  await expect(insurer.getByTestId("chat-trace").nth(1)).toHaveText("Usó: ningún dato del certificado");
+  for (const forbidden of ["JWS", "token", "cripto"]) await expect(insurer.locator("main")).not.toContainText(forbidden);
+
   await openAsInsurer(insurer, code);
   await expect(insurer.getByTestId("certificate-error")).toContainText("ya fue usado");
+  await expect(insurer.getByTestId("ask-belo")).toBeDisabled();
 });
 
 test("a revoked code and an unknown code are rejected with different messages", async ({ browser, page }) => {

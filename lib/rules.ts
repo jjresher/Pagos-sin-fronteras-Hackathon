@@ -5,6 +5,8 @@ export const DEMO_AS_OF = "2026-11-30";
 export const INCOME_MULTIPLE: Readonly<Record<Country, number>> = { CO: 2, AR: 3, BR: 3 };
 export const INCOME_RANGE_STEP_COP = 500000;
 export const CERTIFICATE_VALID_DAYS = 7;
+/** Longest question the verifier chat accepts; longer ones are rejected before any check. */
+export const MAX_CHAT_QUESTION_LENGTH = 300;
 
 export function determineLevel(monthsWithIncome: number, onTime: number, total: number, topClientSharePct: number): Level {
   const onTimeRate = total === 0 ? 0 : onTime / total;
