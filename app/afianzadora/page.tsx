@@ -1,5 +1,10 @@
 import { DemoFooter, SurfaceCard } from "@/components/demo-ui";
+import { isDemoMode } from "@/lib/service";
 import CertificateVerifier from "./CertificateVerifier";
+import DemoResetButton from "./DemoResetButton";
+
+// Read DEMO_MODE per request, like the reset route does, not once at build time.
+export const dynamic = "force-dynamic";
 
 export default function AfianzadoraPage() {
   return (
@@ -10,7 +15,7 @@ export default function AfianzadoraPage() {
           <SurfaceCard className="space-y-6"><CertificateVerifier /></SurfaceCard>
           <aside className="space-y-5"><SurfaceCard><h2 className="text-lg font-semibold">Pregúntale a Belo</h2><p className="mt-2 text-sm leading-6 text-[#42574c]">Cuando abras un certificado válido, podrás preguntar si cubre un canon. No verás movimientos ni pagos por cliente.</p></SurfaceCard><SurfaceCard><h2 className="text-lg font-semibold">Emitir fianza</h2><p className="mt-2 text-sm leading-6 text-[#42574c]">Disponible después de verificar el certificado y la reserva simulada.</p></SurfaceCard></aside>
         </div>
-        <DemoFooter />
+        <DemoFooter>{isDemoMode() && <DemoResetButton />}</DemoFooter>
       </div>
     </main>
   );

@@ -1,8 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-// These flows change the simulated state of the server (memory or Upstash). CI starts a
-// fresh server; on a reused local server they fail on purpose when the state is no longer fresh.
-const RESET_HINT = "reinicia el servidor o llama a /api/demo/reset";
+// These flows change the simulated state of the server (memory or Upstash). The "setup"
+// project calls /api/demo/reset first, so they always start from the seed.
 
 async function reserveState(request: APIRequestContext): Promise<string> {
   const response = await request.get("/api/reserves/maria");
@@ -23,9 +22,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("María creates, completes and locks her reserve, confirming each step", async ({ page, request }) => {
-  const initial = await reserveState(request);
-  expect(["none", "released"], `La reserva ya está en "${initial}": ${RESET_HINT}.`).toContain(initial);
-
   await page.goto("/maria");
   await expect(page.getByTestId("home-reserve-rent")).toHaveText("Canon del nuevo arriendo: $2.000.000");
   await expect(page.getByTestId("home-reserve-status")).toHaveText("Meta: US$500.");
@@ -37,7 +33,7 @@ test("María creates, completes and locks her reserve, confirming each step", as
   await expect(page.getByText("contragarantía a favor de la afianzadora").first()).toBeVisible();
 
   // Create: cancelling sends nothing; confirming creates it empty.
-  await cancelKeepsState(page, request, "start-reserve", initial);
+  await cancelKeepsState(page, request, "start-reserve", "none");
   await page.getByTestId("start-reserve").click();
   await expect(page.getByTestId("confirm-panel")).toContainText("US$500");
   const confirm = page.getByTestId("confirm-reserve");
@@ -63,16 +59,10 @@ test("María creates, completes and locks her reserve, confirming each step", as
 
   await page.goto("/maria");
   await expect(page.getByTestId("home-reserve-status")).toHaveText("US$500 bloqueados a favor de la afianzadora.");
-
-  // Let a reused local server run this test again.
-  if (!process.env.CI) await request.post("/api/reserves/maria", { data: { action: "release" } });
 });
 
 test("María pays the rent by Bre-B after confirming, and her history adds a month", async ({ page }) => {
   await page.goto("/maria/arriendo");
-  const upToDate = (await page.getByTestId("rent-status").textContent()) === "Estás al día";
-  expect(upToDate, `El arriendo de este mes ya se pagó: ${RESET_HINT}.`).toBe(false);
-
   await expect(page.getByTestId("rent-status")).toHaveText("$2.000.000");
   await expect(page.getByTestId("rent-on-time")).toHaveText("36 de 36");
   await expect(page.getByText("Bre-B", { exact: true })).toBeVisible();

@@ -21,3 +21,15 @@ test("insurer shell labels access code and keeps unimplemented verification disa
   await expect(page.getByTestId("open-certificate")).toBeDisabled();
   await expect(page.getByText("Concepto para Belo · Hackathon 30X · datos simulados")).toBeVisible();
 });
+
+test("the insurer footer asks before resetting the demo, and cancelling sends nothing", async ({ page }) => {
+  await page.goto("/afianzadora");
+  const resets: string[] = [];
+  page.on("request", (request) => { if (request.url().endsWith("/api/demo/reset")) resets.push(request.url()); });
+  let message = "";
+  page.once("dialog", async (dialog) => { message = dialog.message(); await dialog.dismiss(); });
+  await page.getByTestId("demo-reset").click();
+  expect(message).toContain("¿Reiniciar la demo?");
+  await expect(page.getByTestId("demo-reset-status")).toHaveText("");
+  expect(resets).toEqual([]);
+});
