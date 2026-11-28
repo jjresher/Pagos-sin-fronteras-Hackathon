@@ -1,0 +1,6 @@
+# Copia este archivo como CLAUDE.local.md (ya está en .gitignore) y llénalo.
+
+Soy [nombre], Persona [A / B / C] del equipo.
+Mi parte: [A: datos, métricas, certificado y API · B: app de María en /maria · C: portal de la afianzadora e IA].
+Mis carpetas: [A: lib/, app/api/, scripts/ · B: app/maria/, components/ · C: app/afianzadora/, lib/ai/, app/api/chat/].
+No modifiques carpetas de otra persona sin preguntarme primero.

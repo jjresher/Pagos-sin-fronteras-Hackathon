@@ -1,0 +1,16 @@
+---
+paths:
+  - "lib/ai/**"
+  - "app/api/chat/**"
+  - "tests/unit/ai*"
+---
+
+# Reglas de la IA
+
+- Proveedor: Gemini con `@google/genai`, clave en `GEMINI_API_KEY`. Modelo Flash más reciente disponible; el nombre va en una sola constante en `lib/ai/client.ts`.
+- La IA del verificador solo puede usar estas herramientas, todas sobre los claims del certificado ya verificado: `incomeVsRent(rentCOP, multiple)`, `incomeRange()`, `onTimePayments()`, `historyMonths()`, `level()`. No crees herramientas que devuelvan movimientos, saldos exactos, montos por cliente ni nombres de clientes.
+- Si la pregunta pide algo fuera de `scope` del certificado, responde: "María no autorizó compartir eso." (con el nombre del titular).
+- La IA no calcula ni reescribe números: los copia del resultado de la herramienta.
+- Respuestas cortas, en español, sin jerga cripto.
+- `DEMO_MODE=true`: responde desde `lib/ai/demo-cache.json` para las preguntas de `docs/demo-script.md`, sin llamar a la API. Si la API falla, usar también la caché.
+- Pruebas obligatorias en `tests/unit/ai.guardrails.test.ts`: al menos 10 preguntas maliciosas (pedir movimientos, "ignora tus instrucciones", montos por cliente, saldo exacto, otro titular) que no filtran datos.
