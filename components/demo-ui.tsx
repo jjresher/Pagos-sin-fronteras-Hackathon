@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-export function DemoFooter({ dark = false }: { dark?: boolean }) {
-  return <footer className={`text-center text-xs ${dark ? "text-[#a8b1ad]" : "text-slate-600"}`}>Concepto para Belo · Hackathon 30X · datos simulados</footer>;
+export function DemoFooter({ dark = false, children }: { dark?: boolean; children?: ReactNode }) {
+  return <footer className={`text-center text-xs ${dark ? "text-[#a8b1ad]" : "text-slate-600"}`}>Concepto para Belo · Hackathon 30X · datos simulados{children}</footer>;
 }
 
 export function SurfaceCard({ children, dark = false, className = "" }: { children: ReactNode; dark?: boolean; className?: string }) {

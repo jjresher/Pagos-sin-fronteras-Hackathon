@@ -66,6 +66,7 @@ export interface CertificateOpenResponse {
   reason?: 'tampered' | 'expired' | 'revoked' | 'used';
 }
 export interface RevokeResponse { ok: true }
+export interface DemoResetResponse { ok: true }
 export interface ReserveRequest { action: 'create' | 'contribute' | 'lock' | 'release'; rentCOP?: number; amountUSD?: number }
 export interface BondRequest { jti: string; rentCOP: number }
 export interface RentPayRequest { personId: string }
@@ -87,6 +88,7 @@ export interface ChatResponse { answer: string }
 | `POST /api/bonds` | `{ jti, rentCOP }` | `Bond` |
 | `POST /api/rent/pay` | `{ personId }` | `{ transaction, metrics }` |
 | `POST /api/chat` | `{ jti, question }` | `{ answer }` |
+| `POST /api/demo/reset` | — | `{ ok: true }` · solo con `DEMO_MODE=true` |
 
 Mientras una ruta no exista, quien la consume usa un mock con exactamente esta forma.
 
@@ -107,6 +109,7 @@ Códigos de error de las rutas de certificado:
 | `POST /api/reserves/:personId` | 400 · 404 · 409 | `invalid_action` · `invalid_rent` · `invalid_amount` · `exceeds_target` · `insufficient_balance` · `person_not_found` · `reserve_not_found` · `reserve_exists` · `invalid_transition` · `reserve_incomplete` |
 | `POST /api/bonds` | 400 · 403 · 404 · 409 | `invalid_request` · `invalid_rent` · `rent_mismatch` · `certificate_tampered` · `certificate_revoked` · `certificate_expired` · `level_not_authorized` · `certificate_not_found` · `reserve_not_locked` |
 | `POST /api/rent/pay` | 404 · 409 | `person_not_found` · `rent_already_paid` · `no_rent_history` |
+| `POST /api/demo/reset` | 404 | `not_found` (`DEMO_MODE` distinto de `true`) |
 | Todas las anteriores | 500 | `missing_signing_keys` (faltan las llaves; solo rutas que firman o verifican) · `internal_error` |
 
 `POST /api/certificates`, `create` de reserva, la primera emisión de fianza y el pago responden 201. Un código desconocido no es `tampered`: `tampered` solo significa que la firma no coincide con el contenido.
@@ -125,11 +128,19 @@ Códigos de error de las rutas de certificado:
 - **Fianza:** exige un certificado válido (firma, sin revocar, sin vencer; que el código ya se haya usado no importa), que `level` esté en el `scope` y una reserva `locked` de la persona con el mismo `rentCOP`. Prima de `monthlyBondFeeCOP` con reserva bloqueada. María: 2 % = $40.000. Una fianza por `jti`: repetir la llamada devuelve la misma (200).
 - **Pago de arriendo:** paga la cuota siguiente a la última del historial, por Bre-B, con fecha `DEMO_AS_OF`, mismo monto e inmobiliaria del último arriendo. Solo se puede pagar la cuota que vence el mes siguiente o antes, así que es una vez por mes; repetir responde 409. El saldo del seed no cambia.
 - **Historial:** `getHistory` en `lib/data/source.ts` devuelve el seed más los pagos simulados. Métricas, certificados nuevos y `/maria` lo usan, así que un pago se ve en el siguiente certificado (María: pagos a tiempo de 36/36 a 37/37).
-- El estado vive en el mismo almacenamiento que los certificados: memoria o Upstash. Reiniciar el servidor en memoria borra reservas, fianzas y pagos.
+- El estado vive en el mismo almacenamiento que los certificados: memoria o Upstash. Reiniciar el servidor en memoria borra reservas, fianzas y pagos; para repetir la demo sin reiniciar, ver «Reinicio de la demo».
 - **Pantallas de María:** `/maria`, `/maria/reserva` y `/maria/arriendo` se generan en el servidor con `getReserveOverview` y `getRentOverview` (`lib/simulation-service.ts`), de solo lectura. Dan la meta de una reserva nueva (canon y nivel actual), el saldo en USD, lo que falta para la meta (`remainingUSD`, el monto que envía «Completar reserva») y la próxima cuota de arriendo (`payable: false` cuando ya se pagó la del mes). Las mutaciones van por `POST /api/reserves/:personId` y `POST /api/rent/pay`, siempre después de un botón de confirmación.
 - El canon de la reserva es el del nuevo arriendo de la demo; no es editable para que coincida con la fianza.
 
 Las operaciones del mock no cambian estado.
+
+## Reinicio de la demo
+
+- `POST /api/demo/reset` (sin cuerpo) borra todo el estado simulado: reservas, fianzas, pagos de arriendo agregados al historial, certificados, códigos y sus marcas de usado y revocado. El seed no cambia, así que María vuelve a 36/36 pagos a tiempo, sin reserva y con el arriendo del mes por pagar. Responde 200 `{ ok: true }`.
+- Solo existe con `DEMO_MODE=true` (exactamente ese texto). Con cualquier otro valor, o sin la variable, responde 404 con el error uniforme `{ error: { code: "not_found", message } }` y no borra nada.
+- Funciona igual en memoria y en Upstash: cada store tiene `reset()` (`lib/store.ts`). En Redis recorre `SCAN` con `fianza:cert:*` y `fianza:sim:*` y borra esas claves con `DEL`; nunca usa `FLUSHALL`, así que otras claves de la misma base quedan intactas.
+- El pie de `/afianzadora` muestra un botón discreto «Reiniciar demo» solo con `DEMO_MODE=true`; pide confirmación antes de llamar a la ruta.
+- Playwright corre primero el proyecto `setup` (`tests/e2e/reset.setup.ts`), que llama a la ruta; el servidor de prueba arranca con `DEMO_MODE=true`. Por eso la e2e se puede repetir contra un servidor ya encendido.
 
 ## Variables de entorno (`.env.example`)
 `GEMINI_API_KEY`, `CERT_PRIVATE_KEY_PEM`, `CERT_PUBLIC_KEY_PEM`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `DEMO_MODE`.

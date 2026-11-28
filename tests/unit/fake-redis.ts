@@ -25,6 +25,27 @@ class FakeRedis {
     return list.length;
   }
 
+  async del(...keys: string[]): Promise<number> {
+    return keys.filter((key) => this.data.delete(key)).length;
+  }
+
+  private readonly cursors = new Map<string, string>();
+
+  /**
+   * Supports only `prefix*` patterns. Pages by `count` and, like Redis, keeps returning
+   * keys that exist for the whole iteration even if others are deleted in between.
+   */
+  async scan(cursor: string | number, options: { match: string; count?: number }): Promise<[string, string[]]> {
+    const prefix = options.match.replace(/\*$/, "");
+    const after = String(cursor) === "0" ? "" : (this.cursors.get(String(cursor)) ?? "");
+    const remaining = [...this.data.keys()].filter((key) => key.startsWith(prefix) && key > after).sort();
+    const page = remaining.slice(0, options.count ?? 10);
+    if (page.length === remaining.length) return ["0", page];
+    const next = String(this.cursors.size + 1);
+    this.cursors.set(next, page[page.length - 1]);
+    return [next, page];
+  }
+
   async lrange<T>(key: string, start: number, stop: number): Promise<T[]> {
     const list = (this.data.get(key) as T[] | undefined) ?? [];
     return structuredClone(list.slice(start, stop === -1 ? undefined : stop + 1));

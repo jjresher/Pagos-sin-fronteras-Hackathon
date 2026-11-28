@@ -17,6 +17,11 @@ export function fail(status: number, code: string, message: string): ServiceResu
   return { status, body: { error: { code, message } } };
 }
 
+/** Demo-only features (such as the reset route) exist only with `DEMO_MODE=true`. */
+export function isDemoMode(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return env.DEMO_MODE === "true";
+}
+
 export function readBody(input: unknown): Record<string, unknown> {
   return typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
 }

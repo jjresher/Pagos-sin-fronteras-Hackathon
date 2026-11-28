@@ -25,6 +25,8 @@ export interface CertificateStore {
   revoke(jti: string): Promise<boolean>;
   /** Atomically marks the code as used. Only one caller ever gets "consumed". */
   consume(accessCode: string): Promise<ConsumeResult>;
+  /** Deletes every certificate, code and mark. Demo only. */
+  reset(): Promise<void>;
 }
 
 interface MemoryEntry { record: CertificateRecord; used: boolean; revoked: boolean }
@@ -72,6 +74,24 @@ export class MemoryCertificateStore implements CertificateStore {
     entry.used = true;
     return "consumed";
   }
+
+  async reset(): Promise<void> {
+    this.byCode.clear();
+    this.codeByJti.clear();
+  }
+}
+
+/**
+ * Deletes only the keys under `prefix:` with SCAN + DEL, in batches. Never FLUSHALL:
+ * the Redis database may hold keys that are not this project's.
+ */
+async function deleteByPrefix(redis: Redis, prefix: string): Promise<void> {
+  let cursor = "0";
+  do {
+    const [next, keys] = await redis.scan(cursor, { match: `${prefix}:*`, count: 100 });
+    if (keys.length > 0) await redis.del(...keys);
+    cursor = String(next);
+  } while (cursor !== "0");
 }
 
 const PREFIX = "fianza:cert";
@@ -122,6 +142,10 @@ export class UpstashCertificateStore implements CertificateStore {
     const won = await this.redis.set(`${PREFIX}:used:${accessCode}`, 1, { nx: true, ex: this.ttl(record) });
     return won === null ? "used" : "consumed";
   }
+
+  async reset(): Promise<void> {
+    await deleteByPrefix(this.redis, PREFIX);
+  }
 }
 
 /** Simulated money state: reserves, issued bonds and rent payments added to the history. */
@@ -133,6 +157,8 @@ export interface SimulationStore {
   /** Records a rent payment once per person and due date. Returns false if it was already paid. */
   addRentPayment(transaction: Transaction & { dueDate: string }): Promise<boolean>;
   listPayments(personId: string): Promise<Transaction[]>;
+  /** Deletes every reserve, bond and simulated payment. Demo only. */
+  reset(): Promise<void>;
 }
 
 export class MemorySimulationStore implements SimulationStore {
@@ -166,6 +192,12 @@ export class MemorySimulationStore implements SimulationStore {
   async listPayments(personId: string): Promise<Transaction[]> {
     return (this.payments.get(personId) ?? []).map((item) => ({ ...item }));
   }
+
+  async reset(): Promise<void> {
+    this.reserves.clear();
+    this.bonds.clear();
+    this.payments.clear();
+  }
 }
 
 const SIM_PREFIX = "fianza:sim";
@@ -198,6 +230,10 @@ export class UpstashSimulationStore implements SimulationStore {
 
   async listPayments(personId: string): Promise<Transaction[]> {
     return this.redis.lrange<Transaction>(`${SIM_PREFIX}:payments:${personId}`, 0, -1);
+  }
+
+  async reset(): Promise<void> {
+    await deleteByPrefix(this.redis, SIM_PREFIX);
   }
 }
 

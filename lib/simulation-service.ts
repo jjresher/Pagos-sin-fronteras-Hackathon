@@ -4,9 +4,9 @@ import { getBalances, getHistory, getPerson } from "./data/source";
 import { calculateMetrics } from "./metrics";
 import { DEMO_AS_OF, monthlyBondFeeCOP, reserveMonths, reserveTargetUSD } from "./rules";
 import { getSimulationStore, type SimulationStore } from "./store";
-import { fail, readBody, type ServiceDeps, type ServiceResult } from "./service";
+import { fail, isDemoMode, readBody, type ServiceDeps, type ServiceResult } from "./service";
 import type {
-  ApiError, Bond, Metrics, RentOverview, RentPayResponse, Reserve, ReserveOverview, ReserveRequest, Transaction,
+  ApiError, Bond, DemoResetResponse, Metrics, RentOverview, RentPayResponse, Reserve, ReserveOverview, ReserveRequest, Transaction,
 } from "./types";
 
 const PERSON_NOT_FOUND = fail(404, "person_not_found", "No existe esta persona simulada.");
@@ -220,4 +220,15 @@ export async function getReserveOverview(personId: string, simulation: Simulatio
     balanceUSD: getBalances(personId)?.USD ?? 0,
     remainingUSD: remainingCents / 100,
   };
+}
+
+/**
+ * Clears the simulated state (reserves, bonds, rent payments, certificates and codes) so
+ * the demo can run again without restarting the server. Outside `DEMO_MODE=true` the
+ * route does not exist: 404.
+ */
+export async function resetDemo(deps: ServiceDeps, env: Readonly<Record<string, string | undefined>> = process.env): Promise<ServiceResult<DemoResetResponse>> {
+  if (!isDemoMode(env)) return fail(404, "not_found", "Esta ruta no existe.");
+  await Promise.all([deps.certificates.reset(), deps.simulation.reset()]);
+  return { status: 200, body: { ok: true } };
 }

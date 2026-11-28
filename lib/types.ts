@@ -93,6 +93,7 @@ export interface CertificateOpenResponse {
   reason?: "tampered" | "expired" | "revoked" | "used";
 }
 export interface RevokeResponse { ok: true }
+export interface DemoResetResponse { ok: true }
 export interface ReserveRequest { action: "create" | "contribute" | "lock" | "release"; rentCOP?: number; amountUSD?: number }
 export interface BondRequest { jti: string; rentCOP: number }
 export interface RentPayRequest { personId: string }
