@@ -1,0 +1,78 @@
+export type Currency = "USD" | "COP";
+export type Channel = "ACH" | "PAYMENT_LINK" | "BRE_B" | "BELOTAG" | "QR" | "AUTO_BUY" | "CONVERSION";
+export type Country = "CO" | "AR" | "BR";
+export type Level = "high" | "medium" | "low";
+
+export interface Person { id: string; name: string; country: Country; city: string }
+
+export interface Transaction {
+  id: string;
+  personId: string;
+  date: string;
+  direction: "in" | "out";
+  amount: number;
+  currency: Currency;
+  channel: Channel;
+  counterparty: string;
+  category: "income" | "rent" | "utilities" | "savings" | "transfer" | "other";
+  dueDate?: string;
+}
+
+export interface Metrics {
+  monthlyIncomeRangeCOP: [number, number];
+  monthsWithIncome: number;
+  historyMonths: number;
+  onTimePayments: { total: number; onTime: number };
+  minMonthlyBalanceAvgCOP: number;
+  topClientSharePct: number;
+  topClientTenureMonths: number;
+  level: Level;
+}
+
+export interface CertificateClaims {
+  jti: string;
+  sub: string;
+  name: string;
+  country: Country;
+  iat: number;
+  exp: number;
+  scope: Array<keyof Metrics>;
+  metrics: Partial<Metrics>;
+}
+
+export interface Reserve {
+  personId: string;
+  rentCOP: number;
+  months: 1 | 2 | 3;
+  targetUSD: number;
+  savedUSD: number;
+  status: "building" | "locked" | "released";
+}
+
+export interface Bond {
+  id: string;
+  certJti: string;
+  rentCOP: number;
+  monthlyFeeCOP: number;
+  status: "issued";
+}
+
+export interface ApiError {
+  error: { code: string; message: string };
+}
+
+export interface CertificateCreateRequest { personId: string; scope: Array<keyof Metrics> }
+export interface CertificateCreateResponse { token: string; jti: string; accessCode: string; expiresAt: string }
+export interface CertificateOpenRequest { accessCode: string }
+export interface CertificateOpenResponse {
+  claims: CertificateClaims | null;
+  valid: boolean;
+  reason?: "tampered" | "expired" | "revoked" | "used";
+}
+export interface RevokeResponse { ok: true }
+export interface ReserveRequest { action: "create" | "contribute" | "lock" | "release"; rentCOP?: number; amountUSD?: number }
+export interface BondRequest { jti: string; rentCOP: number }
+export interface RentPayRequest { personId: string }
+export interface RentPayResponse { transaction: Transaction; metrics: Metrics }
+export interface ChatRequest { jti: string; question: string }
+export interface ChatResponse { answer: string }
