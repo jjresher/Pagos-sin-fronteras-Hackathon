@@ -36,7 +36,7 @@ test("María shares a code that the insurer can open only once", async ({ browse
   await insurer.getByTestId("chat-question").fill("¿Le alcanza para un canon de $2.000.000?");
   await insurer.getByTestId("ask-belo").click();
   const answers = insurer.getByTestId("chat-answer");
-  await expect(answers.nth(0)).toHaveText("Sí. Su ingreso mensual verificado está entre $8.000.000 y $10.500.000, al menos 2 veces un canon de $2.000.000.");
+  await expect(answers.nth(0)).toHaveText("Sí. El ingreso mensual verificado de María está entre $8.000.000 y $10.500.000, al menos 2 veces un canon de $2.000.000.");
   await expect(insurer.getByTestId("chat-trace").nth(0)).toHaveText("Usó: ingreso vs canon · regla 2× · dato firmado");
   await expect(insurer.getByTestId("chat-question")).toHaveValue("");
 

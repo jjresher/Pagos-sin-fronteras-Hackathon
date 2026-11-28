@@ -16,9 +16,9 @@
       ],
       "tools": ["incomeVsRent"],
       "answers": {
-        "covers": "Sí. Su ingreso mensual verificado está entre {incomeMin} y {incomeMax}, al menos {multiple} veces un canon de {rent}.",
-        "short": "Con la regla de {multiple} veces el canon, no: su ingreso verificado ({incomeMin} a {incomeMax}) no alcanza {required} de forma segura.",
-        "needsRent": "¿De cuánto es el canon? Escríbelo en pesos y te digo si su ingreso verificado lo cubre."
+        "covers": "Sí. El ingreso mensual verificado de {holder} está entre {incomeMin} y {incomeMax}, al menos {multiple} veces un canon de {rent}.",
+        "short": "No. El ingreso verificado de {holder} ({incomeMin} a {incomeMax}) no alcanza {required}, lo que pide la regla de {multiple} veces el canon.",
+        "needsRent": "¿De cuánto es el canon? Escríbelo en pesos y te digo si el ingreso verificado de {holder} lo cubre."
       }
     },
     {
