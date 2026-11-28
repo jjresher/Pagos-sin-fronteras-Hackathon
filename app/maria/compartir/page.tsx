@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { DemoFooter, SurfaceCard } from "@/components/demo-ui";
+import { ArrowUpRight, LockKeyhole, ShieldCheck } from "lucide-react";
+import { MariaScreen, SurfaceCard } from "@/components/demo-ui";
 import type { CertificateCreateResponse, Metrics, RevokeResponse } from "@/lib/types";
 import { postJson } from "@/lib/post-json";
 
@@ -119,27 +119,26 @@ export default function CompartirPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#141816] px-5 pb-10 pt-8 text-[#f6faf7]">
-      <div className="mx-auto flex max-w-[390px] flex-col gap-7">
-        <header className="flex items-center gap-3">
-          <Link href="/maria" className="text-sm text-[#8ef4c5] underline-offset-2 hover:underline">← Volver</Link>
-          <h1 className="text-xl font-semibold">Compartir métricas</h1>
-        </header>
+    <MariaScreen title="Compartir">
+        <SurfaceCard dark className="flex items-start gap-4">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#303a35] text-[#b9f5d0]"><ArrowUpRight size={25} strokeWidth={1.8} /></span>
+          <div><h2 className="text-lg font-semibold">Tú tienes el control</h2><p className="mt-1 text-sm leading-5 text-[#aeb8b1]">Elige tus datos y autoriza antes de compartirlos.</p></div>
+        </SurfaceCard>
 
         {/* STEP: selecting */}
         {step === "selecting" && (
           <SurfaceCard dark className="flex flex-col gap-5">
             <div>
               <h2 className="text-lg font-semibold">¿Qué quieres compartir?</h2>
-              <p className="mt-1 text-sm text-[#b8c2bc]">La afianzadora solo verá lo que tú autorices. Nada más.</p>
+              <p className="mt-1 text-sm text-[#aeb8b1]">La afianzadora solo verá lo que tú autorices.</p>
             </div>
-            <fieldset className="space-y-3">
+            <fieldset className="overflow-hidden rounded-2xl border border-[#343b37]">
               <legend className="sr-only">Métricas a compartir</legend>
               {SCOPE_OPTIONS.map((option) => (
-                <label key={option.key} className="flex cursor-pointer items-start gap-3 text-sm">
+                <label key={option.key} className="flex min-h-14 cursor-pointer items-center gap-3 border-b border-[#343b37] bg-[#282f2b] px-4 py-3 text-sm last:border-b-0">
                   <input
                     type="checkbox"
-                    className="mt-0.5 h-5 w-5 rounded accent-[#2af5ad]"
+                    className="h-5 w-5 shrink-0 rounded accent-[#b9f5d0]"
                     checked={selectedScope.has(option.key)}
                     onChange={() => toggleScope(option.key)}
                   />
@@ -152,7 +151,7 @@ export default function CompartirPage() {
               data-testid="btn-continue-scope"
               disabled={selectedScope.size === 0}
               onClick={() => setStep("consenting")}
-              className="min-h-11 w-full rounded-xl bg-[#2af5ad] px-5 py-3 text-base font-semibold text-[#10221a] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2af5ad] disabled:cursor-not-allowed disabled:opacity-55"
+              className="min-h-11 w-full rounded-xl bg-[#b9f5d0] px-5 py-3 text-base font-semibold text-[#10221a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b9f5d0] disabled:cursor-not-allowed disabled:opacity-55"
             >
               Continuar
             </button>
@@ -163,12 +162,12 @@ export default function CompartirPage() {
         {step === "consenting" && (
           <SurfaceCard dark className="flex flex-col gap-5">
             <div>
-              <h2 className="text-lg font-semibold">Autorización de datos</h2>
+              <h2 className="flex items-center gap-2 text-lg font-semibold"><LockKeyhole size={20} className="text-[#b9f5d0]" /> Autorización de datos</h2>
             </div>
             <p className="text-sm leading-6 text-[#d5ddd8]">
               Estás a punto de generar un código de acceso para que la afianzadora vea las métricas que seleccionaste. El código vence en 7 días y solo puede usarse una vez. Puedes revocarlo cuando quieras.
             </p>
-            <p className="text-sm leading-6 text-[#b8c2bc]">
+            <p className="text-sm leading-6 text-[#aeb8b1]">
               Estos datos son simulados y solo sirven para esta demostración.
             </p>
             {error && <p className="rounded-xl bg-[#3d1a1a] px-4 py-3 text-sm text-[#f57a6e]">{error}</p>}
@@ -176,7 +175,7 @@ export default function CompartirPage() {
               <input
                 type="checkbox"
                 data-testid="share-consent"
-                className="mt-0.5 h-5 w-5 rounded accent-[#2af5ad]"
+              className="mt-0.5 h-5 w-5 rounded accent-[#b9f5d0]"
                 checked={consented}
                 onChange={(e) => setConsented(e.target.checked)}
               />
@@ -187,14 +186,14 @@ export default function CompartirPage() {
               data-testid="generate-code"
               disabled={!consented || loading}
               onClick={handleGenerate}
-              className="min-h-11 w-full rounded-xl bg-[#2af5ad] px-5 py-3 text-base font-semibold text-[#10221a] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2af5ad] disabled:cursor-not-allowed disabled:opacity-55"
+              className="min-h-11 w-full rounded-xl bg-[#b9f5d0] px-5 py-3 text-base font-semibold text-[#10221a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b9f5d0] disabled:cursor-not-allowed disabled:opacity-55"
             >
               {loading ? "Generando..." : "Generar código"}
             </button>
             <button
               type="button"
               onClick={() => { setError(null); setStep("selecting"); }}
-              className="min-h-11 w-full rounded-xl border border-[#3b4740] px-5 py-3 text-base font-medium text-[#b8c2bc] transition-colors hover:border-[#8ef4c5] hover:text-[#8ef4c5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2af5ad]"
+              className="min-h-11 w-full rounded-xl border border-[#424c46] px-5 py-3 text-base font-medium text-[#d5e1d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b9f5d0]"
             >
               ← Atrás
             </button>
@@ -204,8 +203,8 @@ export default function CompartirPage() {
         {/* STEP: generating */}
         {step === "generating" && (
           <SurfaceCard dark className="flex flex-col items-center gap-4 py-10">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#3b4740] border-t-[#2af5ad]" />
-            <p className="text-sm text-[#b8c2bc]">Generando código...</p>
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#424c46] border-t-[#b9f5d0]" />
+            <p className="text-sm text-[#aeb8b1]">Generando código...</p>
           </SurfaceCard>
         )}
 
@@ -213,24 +212,24 @@ export default function CompartirPage() {
         {step === "active" && activeData && (
           <SurfaceCard dark className="flex flex-col gap-5">
             <div>
-              <h2 className="text-lg font-semibold">Código generado</h2>
-              <p className="mt-1 text-sm text-[#b8c2bc]">Vence el {formatExpiry(activeData.expiresAt)}</p>
+              <h2 className="flex items-center gap-2 text-lg font-semibold"><ShieldCheck size={21} className="text-[#b9f5d0]" /> Código generado</h2>
+              <p className="mt-1 text-sm text-[#aeb8b1]">Vence el {formatExpiry(activeData.expiresAt)}</p>
             </div>
-            <div className="rounded-xl bg-[#141816] px-6 py-5 text-center">
+            <div className="min-w-0 rounded-xl bg-[#101312] px-4 py-5 text-center">
               <p
                 data-testid="display-access-code"
-                className="font-mono text-4xl font-bold tracking-widest text-[#2af5ad]"
+                className="break-all font-mono text-3xl font-bold tracking-widest text-[#b9f5d0] min-[380px]:text-4xl"
               >
                 {activeData.accessCode}
               </p>
             </div>
-            <p className="text-xs text-[#b8c2bc]">Este código solo puede usarse una vez. Compártelo solo con la afianzadora.</p>
+            <p className="text-xs text-[#aeb8b1]">Este código solo puede usarse una vez. Compártelo solo con la afianzadora.</p>
             {error && <p className="rounded-xl bg-[#3d1a1a] px-4 py-3 text-sm text-[#f57a6e]">{error}</p>}
             <button
               type="button"
               data-testid="copy-code"
               onClick={handleCopy}
-              className="min-h-11 w-full rounded-xl border border-[#2af5ad] px-5 py-3 text-base font-semibold text-[#2af5ad] transition-colors hover:bg-[#2af5ad] hover:text-[#10221a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2af5ad]"
+              className="min-h-11 w-full rounded-xl border border-[#b9f5d0] px-5 py-3 text-base font-semibold text-[#b9f5d0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b9f5d0]"
             >
               {copied ? "¡Copiado!" : "Copiar código"}
             </button>
@@ -251,21 +250,19 @@ export default function CompartirPage() {
           <SurfaceCard dark className="flex flex-col gap-5">
             <div data-testid="revoked-status">
               <h2 className="text-lg font-semibold text-[#f57a6e]">Acceso revocado</h2>
-              <p className="mt-2 text-sm leading-6 text-[#b8c2bc]">El código ya no es válido. Puedes generar uno nuevo cuando lo necesites.</p>
+              <p className="mt-2 text-sm leading-6 text-[#aeb8b1]">El código ya no es válido. Puedes generar uno nuevo cuando lo necesites.</p>
             </div>
             <button
               type="button"
               data-testid="generate-another"
               onClick={handleStartOver}
-              className="min-h-11 w-full rounded-xl bg-[#2af5ad] px-5 py-3 text-base font-semibold text-[#10221a] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2af5ad]"
+              className="min-h-11 w-full rounded-xl bg-[#b9f5d0] px-5 py-3 text-base font-semibold text-[#10221a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b9f5d0]"
             >
               Generar otro código
             </button>
           </SurfaceCard>
         )}
 
-        <DemoFooter dark />
-      </div>
-    </main>
+    </MariaScreen>
   );
 }

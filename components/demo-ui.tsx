@@ -1,19 +1,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
 
 export function DemoFooter({ dark = false, children }: { dark?: boolean; children?: ReactNode }) {
   return <footer className={`text-center text-xs ${dark ? "text-[#a8b1ad]" : "text-slate-600"}`}>Concepto para Belo · Hackathon 30X · datos simulados{children}</footer>;
 }
 
 export function SurfaceCard({ children, dark = false, className = "" }: { children: ReactNode; dark?: boolean; className?: string }) {
-  return <section className={`rounded-2xl p-5 ${dark ? "bg-[#222725]" : "bg-white"} ${className}`}>{children}</section>;
+  return <section className={`rounded-[22px] p-5 ${dark ? "border border-[#343b37] bg-[#202624]" : "bg-white"} ${className}`}>{children}</section>;
 }
 
 type ButtonVariant = "primary" | "secondary";
 
 const DARK_VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-[#2af5ad] text-[#10221a] focus-visible:outline-[#2af5ad]",
-  secondary: "border border-[#3b4740] text-[#d5ddd8] hover:border-[#8ef4c5] hover:text-[#8ef4c5] focus-visible:outline-[#2af5ad]",
+  primary: "bg-[#b9f5d0] text-[#10221a] focus-visible:outline-[#b9f5d0]",
+  secondary: "border border-[#424c46] text-[#e5eee8] hover:border-[#b9f5d0] hover:text-[#b9f5d0] focus-visible:outline-[#b9f5d0]",
 };
 
 const LIGHT_VARIANTS: Record<ButtonVariant, string> = {
@@ -47,17 +48,17 @@ export function ActionLink({ children, testId, href, dark = false, variant = "pr
   return <Link href={href} data-testid={testId} className={buttonClasses(dark, variant)}>{children}</Link>;
 }
 
-/** Inner screens of María's app: back link, title, content and the demo footer. */
-export function MariaScreen({ title, children }: { title: string; children: ReactNode }) {
+/** Inner screens of María's app: back link, centered title, content and demo footer. */
+export function MariaScreen({ title, children, backHref = "/maria/huella" }: { title: string; children: ReactNode; backHref?: string }) {
   return (
-    <main className="min-h-screen bg-[#141816] px-5 pb-10 pt-8 text-[#f6faf7]">
-      <div className="mx-auto flex max-w-[390px] flex-col gap-7">
-        <header className="flex items-center gap-3">
-          <Link href="/maria" className="flex min-h-11 items-center text-sm text-[#8ef4c5] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-[#2af5ad]">← Volver</Link>
-          <h1 className="text-xl font-semibold">{title}</h1>
+    <main className="min-h-screen bg-[#e8ece9] text-[#f4f7f4] min-[481px]:py-5">
+      <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col gap-6 bg-[#101312] px-5 pb-10 pt-6 min-[481px]:min-h-[calc(100vh-40px)] min-[481px]:rounded-[28px] min-[481px]:border min-[481px]:border-[#343b37]">
+        <header className="relative flex min-h-12 items-center justify-center">
+          <Link href={backHref} aria-label="Volver" className="absolute left-0 flex h-11 w-11 items-center justify-start rounded-full text-[#f4f7f4] focus-visible:outline-2 focus-visible:outline-[#b9f5d0]"><ArrowLeft size={24} strokeWidth={1.8} /></Link>
+          <h1 className="px-12 text-center text-xl font-semibold tracking-tight">{title}</h1>
         </header>
         {children}
-        <DemoFooter dark />
+        <div className="mt-auto pt-4"><DemoFooter dark /></div>
       </div>
     </main>
   );
@@ -66,9 +67,9 @@ export function MariaScreen({ title, children }: { title: string; children: Reac
 /** One summary row: label on the left, value from the API on the right. */
 export function SummaryRow({ label, value, testId }: { label: string; value: ReactNode; testId?: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-[#3b4740] py-2.5 last:border-b-0">
-      <dt className="text-sm text-[#b8c2bc]">{label}</dt>
-      <dd data-testid={testId} className="text-right font-medium tabular-nums">{value}</dd>
+    <div className="flex items-start justify-between gap-4 border-b border-[#343b37] py-3 last:border-b-0">
+      <dt className="min-w-0 text-sm text-[#aeb8b1]">{label}</dt>
+      <dd data-testid={testId} className="min-w-0 text-right text-sm font-medium tabular-nums break-words">{value}</dd>
     </div>
   );
 }

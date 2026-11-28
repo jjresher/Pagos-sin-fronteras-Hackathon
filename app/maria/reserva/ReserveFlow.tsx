@@ -81,7 +81,7 @@ export default function ReserveFlow({ overview, personId }: { overview: ReserveO
       <SurfaceCard dark className="flex flex-col gap-4">
         <div>
           <p className="text-sm text-[#b8c2bc]">Estado</p>
-          <p data-testid="reserve-status" className="mt-1 text-2xl font-semibold tracking-tight text-[#8ef4c5]">{STATUS_LABELS[stage]}</p>
+          <p data-testid="reserve-status" className="mt-1 text-2xl font-semibold tracking-tight text-[#b9f5d0]">{STATUS_LABELS[stage]}</p>
         </div>
         <p className="text-sm leading-6 text-[#d5ddd8]">
           Es una contragarantía a favor de la afianzadora: tu reserva sigue en tu saldo y conserva su rendimiento.
@@ -133,7 +133,7 @@ export default function ReserveFlow({ overview, personId }: { overview: ReserveO
       {stage === "locked" && (
         <SurfaceCard dark className="flex flex-col gap-4">
           <p className="text-sm leading-6 text-[#d5ddd8]">La afianzadora ya puede ver tu reserva bloqueada al emitir la fianza.</p>
-          <ActionLink href="/maria" dark variant="secondary">Volver a Mi nivel</ActionLink>
+          <ActionLink href="/maria/huella" dark variant="secondary">Volver a Mi Huella</ActionLink>
         </SurfaceCard>
       )}
     </>
