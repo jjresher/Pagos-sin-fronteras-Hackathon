@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { CERTIFICATE_ERRORS, loadVerifiedClaims } from "./certificate-service";
 import { getBalances, getHistory, getPerson } from "./data/source";
 import { calculateMetrics } from "./metrics";
-import { DEMO_AS_OF, monthlyBondFeeCOP, reserveMonths, reserveTargetUSD } from "./rules";
+import { DEMO_AS_OF, monthlyBondFeeCOP, monthlyBondFeePct, reserveMonths, reserveTargetUSD } from "./rules";
 import { getSimulationStore, type SimulationStore } from "./store";
 import { fail, isDemoMode, readBody, type ServiceDeps, type ServiceResult } from "./service";
 import type {
@@ -118,6 +118,7 @@ export async function issueBond(input: unknown, deps: ServiceDeps): Promise<Serv
     certJti: claims.jti,
     rentCOP: body.rentCOP,
     monthlyFeeCOP: monthlyBondFeeCOP(body.rentCOP, level, true),
+    monthlyFeePct: monthlyBondFeePct(level, true),
     status: "issued",
   });
   return { status: created ? 201 : 200, body: bond };

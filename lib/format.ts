@@ -9,6 +9,14 @@ export function formatUSD(value: number): string {
   return `US$${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(value)}`;
 }
 
+/** Reads a peso amount typed as `2.000.000`, `$2,000,000` or `2000000`; `null` if it has no digits. */
+export function parseCOP(text: string): number | null {
+  const digits = text.replace(/\D/g, "");
+  if (digits.length === 0) return null;
+  const value = Number(digits);
+  return Number.isSafeInteger(value) ? value : null;
+}
+
 /** `2026-12-05` → `5 de diciembre de 2026`, read as a calendar date so no time zone shifts the day. */
 export function formatDate(isoDate: string): string {
   const [year, month, day] = isoDate.slice(0, 10).split("-").map(Number);

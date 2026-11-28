@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCOP, formatDate, formatUSD } from "../../lib/format";
+import { formatCOP, formatDate, formatUSD, parseCOP } from "../../lib/format";
 
 describe("display formats", () => {
   it("writes pesos as $2.000.000 and dollars as US$500", () => {
@@ -8,6 +8,14 @@ describe("display formats", () => {
     expect(formatUSD(500)).toBe("US$500");
     expect(formatUSD(379.9)).toBe("US$379,9");
     expect(formatUSD(1350)).toBe("US$1.350");
+  });
+
+  it("reads typed peso amounts with or without separators", () => {
+    expect(parseCOP("2.000.000")).toBe(2000000);
+    expect(parseCOP("$2,000,000")).toBe(2000000);
+    expect(parseCOP(" 2000000 ")).toBe(2000000);
+    expect(parseCOP("")).toBeNull();
+    expect(parseCOP("canon")).toBeNull();
   });
 
   it("reads ISO dates as calendar dates, without shifting the day", () => {

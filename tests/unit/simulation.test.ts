@@ -139,7 +139,7 @@ describe("bond", () => {
     await lockMariaReserve(deps);
     const result = await issueBond({ jti: certificate.jti, rentCOP: RENT }, deps);
     expect(result.status).toBe(201);
-    expect(result.body).toMatchObject({ certJti: certificate.jti, rentCOP: RENT, monthlyFeeCOP: 40000, status: "issued" });
+    expect(result.body).toMatchObject({ certJti: certificate.jti, rentCOP: RENT, monthlyFeeCOP: 40000, monthlyFeePct: 2, status: "issued" });
   });
 
   it("works after the access code was used, since the insurer keeps the jti", async () => {

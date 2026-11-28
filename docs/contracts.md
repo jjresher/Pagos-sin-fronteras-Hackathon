@@ -55,7 +55,7 @@ export interface RentOverview {
   dueDate: string; payable: boolean; onTimePayments: Metrics['onTimePayments'];
 }
 
-export interface Bond { id: string; certJti: string; rentCOP: number; monthlyFeeCOP: number; status: 'issued'; }
+export interface Bond { id: string; certJti: string; rentCOP: number; monthlyFeeCOP: number; monthlyFeePct: number; status: 'issued'; }
 
 export interface ApiError { error: { code: string; message: string } }
 export interface CertificateCreateRequest { personId: string; scope: Array<keyof Metrics> }
@@ -128,7 +128,7 @@ Códigos de error de las rutas de certificado:
 ## Reserva, fianza y pago simulados
 
 - **Reserva** (`lib/simulation-service.ts`): `create` (con `rentCOP` entero) → `building`; `contribute` suma `amountUSD` sin pasar la meta ni el saldo en USD de la persona; `lock` solo con la meta completa; `release` solo desde `locked`. Se puede crear otra solo después de liberar. Meses y meta salen de `reserveMonths` y `reserveTargetUSD` según el nivel calculado. María: 1 canon = US$500.
-- **Fianza:** exige un certificado válido (firma, sin revocar, sin vencer; que el código ya se haya usado no importa), que `level` esté en el `scope` y una reserva `locked` de la persona con el mismo `rentCOP`. Prima de `monthlyBondFeeCOP` con reserva bloqueada. María: 2 % = $40.000. Una fianza por `jti`: repetir la llamada devuelve la misma (200).
+- **Fianza:** exige un certificado válido (firma, sin revocar, sin vencer; que el código ya se haya usado no importa), que `level` esté en el `scope` y una reserva `locked` de la persona con el mismo `rentCOP`. Prima de `monthlyBondFeeCOP` con reserva bloqueada; `monthlyFeePct` es su porcentaje (`monthlyBondFeePct`), para que la interfaz no lo calcule. María: 2 % = $40.000. Una fianza por `jti`: repetir la llamada devuelve la misma (200).
 - **Pago de arriendo:** paga la cuota siguiente a la última del historial, por Bre-B, con fecha `DEMO_AS_OF`, mismo monto e inmobiliaria del último arriendo. Solo se puede pagar la cuota que vence el mes siguiente o antes, así que es una vez por mes; repetir responde 409. El saldo del seed no cambia.
 - **Historial:** `getHistory` en `lib/data/source.ts` devuelve el seed más los pagos simulados. Métricas, certificados nuevos y `/maria` lo usan, así que un pago se ve en el siguiente certificado (María: pagos a tiempo de 36/36 a 37/37).
 - El estado vive en el mismo almacenamiento que los certificados: memoria o Upstash. Reiniciar el servidor en memoria borra reservas, fianzas y pagos; para repetir la demo sin reiniciar, ver «Reinicio de la demo».

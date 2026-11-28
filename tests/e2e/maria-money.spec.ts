@@ -61,6 +61,43 @@ test("María creates, completes and locks her reserve, confirming each step", as
   await expect(page.getByTestId("home-reserve-status")).toHaveText("US$500 bloqueados a favor de la afianzadora.");
 });
 
+// Runs after the lock above (tests in a file run in order), so María's reserve is locked.
+test("the insurer issues María's bond at 2 % after confirming", async ({ browser, page }) => {
+  await page.goto("/maria");
+  await page.getByTestId("maria-share").click();
+  await page.getByTestId("btn-continue-scope").click();
+  await page.getByTestId("share-consent").check();
+  await page.getByTestId("generate-code").click();
+  const code = (await page.getByTestId("display-access-code").textContent())?.trim() ?? "";
+
+  const insurer = await browser.newPage();
+  await insurer.goto("/afianzadora");
+  await expect(insurer.getByTestId("issue-bond")).toBeDisabled();
+  await insurer.getByTestId("access-code").fill(code);
+  await insurer.getByTestId("open-certificate").click();
+  await expect(insurer.getByTestId("certificate-valid")).toBeVisible();
+
+  // A rent different from the reserve's is rejected by the API.
+  await insurer.getByTestId("bond-rent-input").fill("2.500.000");
+  await insurer.getByTestId("issue-bond").click();
+  await insurer.getByTestId("confirm-bond").click();
+  await expect(insurer.getByTestId("bond-error")).toHaveText("El canon no coincide con el de la reserva.");
+
+  // Cancelling sends nothing.
+  await insurer.getByTestId("bond-rent-input").fill("2.000.000");
+  await insurer.getByTestId("issue-bond").click();
+  await expect(insurer.getByTestId("bond-confirm-panel")).toContainText("canon de $2.000.000");
+  await insurer.getByTestId("cancel-bond").click();
+  await expect(insurer.getByTestId("bond-issued")).toBeHidden();
+
+  await insurer.getByTestId("issue-bond").click();
+  await insurer.getByTestId("confirm-bond").click();
+  await expect(insurer.getByTestId("bond-rent")).toHaveText("$2.000.000");
+  await expect(insurer.getByTestId("bond-fee")).toHaveText("2 % · $40.000");
+  await expect(insurer.getByTestId("bond-issued")).toContainText("simulada");
+  await expect(insurer.locator("main")).not.toContainText("depósito");
+});
+
 test("María pays the rent by Bre-B after confirming, and her history adds a month", async ({ page }) => {
   await page.goto("/maria/arriendo");
   await expect(page.getByTestId("rent-status")).toHaveText("$2.000.000");

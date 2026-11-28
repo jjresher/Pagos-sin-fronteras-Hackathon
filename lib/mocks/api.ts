@@ -49,7 +49,7 @@ export const mockApi = {
     return this.getReserve(personId);
   },
   createBond(request: BondRequest): Bond {
-    return { id: "mock-bond", certJti: request.jti, rentCOP: request.rentCOP, monthlyFeeCOP: 40000, status: "issued" };
+    return { id: "mock-bond", certJti: request.jti, rentCOP: request.rentCOP, monthlyFeeCOP: 40000, monthlyFeePct: 2, status: "issued" };
   },
   payRent(request: RentPayRequest): RentPayResponse {
     const transaction = getTransactions(request.personId).find((item) => item.category === "rent");

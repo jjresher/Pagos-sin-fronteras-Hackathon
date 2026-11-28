@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { SurfaceCard } from "@/components/demo-ui";
 import type { CertificateClaims } from "@/lib/types";
+import BondIssuer from "./BondIssuer";
 import CertificateVerifier from "./CertificateVerifier";
 import VerifierChat from "./VerifierChat";
 
-/** Shares the open certificate between the verifier and the chat, which is active only while it is valid. */
+/** Shares the open certificate with the chat and the bond, which are active only while it is valid. */
 export default function InsurerWorkspace() {
   const [claims, setClaims] = useState<CertificateClaims | null>(null);
+  const holder = claims ? { jti: claims.jti, holderName: claims.name } : null;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
@@ -16,9 +18,11 @@ export default function InsurerWorkspace() {
       <aside className="space-y-5">
         <SurfaceCard>
           {/* A new certificate starts a new conversation. */}
-          <VerifierChat key={claims?.jti ?? "closed"} certificate={claims ? { jti: claims.jti, holderName: claims.name } : null} />
+          <VerifierChat key={claims?.jti ?? "closed"} certificate={holder} />
         </SurfaceCard>
-        <SurfaceCard><h2 className="text-lg font-semibold">Emitir fianza</h2><p className="mt-2 text-sm leading-6 text-[#42574c]">Disponible después de verificar el certificado y la reserva simulada.</p></SurfaceCard>
+        <SurfaceCard>
+          <BondIssuer key={claims?.jti ?? "closed"} certificate={holder} />
+        </SurfaceCard>
       </aside>
     </div>
   );

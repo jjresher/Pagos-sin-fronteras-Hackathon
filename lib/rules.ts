@@ -23,7 +23,12 @@ export function reserveTargetUSD(rentCOP: number, level: Level): number {
   return (rentCOP * reserveMonths(level)) / USD_COP;
 }
 
-export function monthlyBondFeeCOP(rentCOP: number, level: Level, reserveLocked: boolean): number {
+/** Monthly bond fee as a percentage of the rent: 3/4/5 % by level, one point less with a locked reserve. */
+export function monthlyBondFeePct(level: Level, reserveLocked: boolean): number {
   const percentage = level === "high" ? 3 : level === "medium" ? 4 : 5;
-  return Math.round(rentCOP * (percentage - (reserveLocked ? 1 : 0)) / 100);
+  return percentage - (reserveLocked ? 1 : 0);
+}
+
+export function monthlyBondFeeCOP(rentCOP: number, level: Level, reserveLocked: boolean): number {
+  return Math.round((rentCOP * monthlyBondFeePct(level, reserveLocked)) / 100);
 }

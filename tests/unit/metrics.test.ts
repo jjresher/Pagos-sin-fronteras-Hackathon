@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getTransactions } from "../../lib/data/source";
 import { calculateMetrics, incomeVsRent } from "../../lib/metrics";
-import { DEMO_AS_OF, determineLevel, INCOME_MULTIPLE, monthlyBondFeeCOP, reserveTargetUSD } from "../../lib/rules";
+import { DEMO_AS_OF, determineLevel, INCOME_MULTIPLE, monthlyBondFeeCOP, monthlyBondFeePct, reserveTargetUSD } from "../../lib/rules";
 import type { Transaction } from "../../lib/types";
 
 describe("synthetic profiles", () => {
@@ -26,6 +26,8 @@ describe("synthetic profiles", () => {
     expect(incomeVsRent(metrics, 5000000, INCOME_MULTIPLE.CO)).toBe(false);
     expect(reserveTargetUSD(2000000, "high")).toBe(500);
     expect(monthlyBondFeeCOP(2000000, "high", true)).toBe(40000);
+    expect(monthlyBondFeePct("high", true)).toBe(2);
+    expect(monthlyBondFeePct("low", false)).toBe(5);
   });
 
   it("handles calendar edges, missing income, late dates and zero payments", () => {

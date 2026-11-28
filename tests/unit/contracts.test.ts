@@ -22,7 +22,7 @@ describe("simulated contract adapter", () => {
     expect(mockApi.revokeCertificate(certificate.jti)).toEqual({ ok: true });
     const reserve = mockApi.getReserve("maria");
     expect(mockApi.updateReserve("maria", { action: "lock" })).toEqual(reserve);
-    expect(mockApi.createBond({ jti: certificate.jti, rentCOP: 2000000 })).toEqual({ id: "mock-bond", certJti: certificate.jti, rentCOP: 2000000, monthlyFeeCOP: 40000, status: "issued" });
+    expect(mockApi.createBond({ jti: certificate.jti, rentCOP: 2000000 })).toEqual({ id: "mock-bond", certJti: certificate.jti, rentCOP: 2000000, monthlyFeeCOP: 40000, monthlyFeePct: 2, status: "issued" });
     expect(mockApi.payRent({ personId: "maria" }).transaction.category).toBe("rent");
     expect(mockApi.chat({ jti: certificate.jti, question: "¿Cuánto paga cada cliente?" }).answer).toContain("no autorizó");
     expect(mockApi.getReserve("maria")).toEqual(reserve);
