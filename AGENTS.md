@@ -18,7 +18,7 @@ Lee `idea.md`, `demo-script.md` y `contracts.md` antes de crear una pantalla, un
 - `npm test`: Vitest (unitarias)
 - `npm run e2e`: Playwright (recorrido de `docs/demo-script.md`)
 - `npm run keys`: genera el par de llaves ES256 para `.env.local`
-- Antes de cada commit: `npm run lint && npm test`. Antes de un PR a `main`, además `npm run e2e`.
+- Antes de cada commit: `npm run lint && npm test`. Antes de un PR a `develop`, además `npm run e2e`.
 
 ## Stack
 Next.js (App Router) + TypeScript estricto + Tailwind · Gemini con `@google/genai` · firma JWS ES256 con `jose` · Upstash Redis (store en memoria si faltan sus variables) · Vercel · Vitest + Playwright · npm.
@@ -56,7 +56,7 @@ Next.js (App Router) + TypeScript estricto + Tailwind · Gemini con `@google/gen
 2. Implementa en cambios pequeños, en una rama (`a/...`, `b/...`, `c/...`).
 3. Escribe o actualiza las pruebas y corre `npm run lint && npm test`.
 4. Commits en español, en imperativo y cortos (`Agrega verificación de firma`). Sin líneas `Co-Authored-By` ni enlaces de sesión.
-5. PR a `main` solo con las pruebas en verde. `main` se despliega solo en Vercel.
+5. PR de trabajo a `develop` solo con las pruebas en verde. `main` es producción y se despliega solo en Vercel; promover `develop` a `main` mediante un PR de release revisado y aprobado por el equipo.
 
 ## Si algo no está claro
 Pregunta antes de inventar una regla de negocio. Si una decisión no está en `docs/`, déjala anotada como `TODO(decisión):` y sigue con lo demás.
