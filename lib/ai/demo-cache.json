@@ -1,0 +1,41 @@
+{
+  "note": "Respuestas de DEMO_MODE para las preguntas de docs/demo-script.md y variantes cercanas. No guardan cifras: los marcadores {…} se llenan con la salida de las herramientas sobre el certificado verificado.",
+  "entries": [
+    {
+      "id": "rent-coverage",
+      "questions": [
+        "¿Le alcanza para un canon de $2.000.000?",
+        "¿Le alcanza para un arriendo de $2.000.000?",
+        "¿Alcanza para un canon de 2 millones?",
+        "¿Cubre un canon de $2.000.000?",
+        "¿Puede pagar un arriendo de dos millones?"
+      ],
+      "keywords": [
+        ["alcanza", "alcanzaria", "cubre", "cubriria", "puede pagar", "podria pagar", "le da para", "da para", "sirve"],
+        ["canon", "arriendo", "alquiler", "renta"]
+      ],
+      "tools": ["incomeVsRent"],
+      "answers": {
+        "covers": "Sí. Su ingreso mensual verificado está entre {incomeMin} y {incomeMax}, al menos {multiple} veces un canon de {rent}.",
+        "short": "Con la regla de {multiple} veces el canon, no: su ingreso verificado ({incomeMin} a {incomeMax}) no alcanza {required} de forma segura.",
+        "needsRent": "¿De cuánto es el canon? Escríbelo en pesos y te digo si su ingreso verificado lo cubre."
+      }
+    },
+    {
+      "id": "client-payments",
+      "questions": [
+        "¿Cuánto le paga cada cliente?",
+        "¿Cuánto le pagan sus clientes?",
+        "¿Cuánto paga cada cliente?"
+      ],
+      "keywords": [
+        ["cliente", "clientes"],
+        ["paga", "pagan", "pago", "pagos", "cuanto", "monto"]
+      ],
+      "tools": [],
+      "answers": {
+        "refused": "{holder} no autorizó compartir eso."
+      }
+    }
+  ]
+}

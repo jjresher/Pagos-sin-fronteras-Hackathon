@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ApiError, CertificateOpenResponse, Metrics } from "@/lib/types";
+import type { ApiError, CertificateClaims, CertificateOpenResponse, Metrics } from "@/lib/types";
 
 type VerifyState = "idle" | "loading" | "valid" | "error";
 
@@ -58,7 +58,8 @@ function formatExpiry(exp: number): string {
   return new Date(exp * 1000).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
 }
 
-export default function CertificateVerifier() {
+/** `onVerified` receives the claims of a valid certificate, or null when there is none open. */
+export default function CertificateVerifier({ onVerified }: { onVerified?: (claims: CertificateClaims | null) => void } = {}) {
   const [accessCode, setAccessCode] = useState("");
   const [state, setState] = useState<VerifyState>("idle");
   const [result, setResult] = useState<CertificateOpenResponse | null>(null);
@@ -68,6 +69,7 @@ export default function CertificateVerifier() {
     setState("loading");
     setResult(null);
     setErrorMessage("");
+    onVerified?.(null);
     try {
       const res = await fetch("/api/certificates/open", {
         method: "POST",
@@ -84,6 +86,7 @@ export default function CertificateVerifier() {
       setResult(data);
       if (data.valid) {
         setState("valid");
+        onVerified?.(data.claims);
       } else {
         const reason = data.reason ?? "tampered";
         setErrorMessage(ERROR_MESSAGES[reason] ?? "El certificado no es válido.");
@@ -96,6 +99,7 @@ export default function CertificateVerifier() {
   }
 
   function handleReset() {
+    onVerified?.(null);
     setState("idle");
     setAccessCode("");
     setResult(null);
