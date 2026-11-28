@@ -26,6 +26,7 @@ const TRACE_LABELS: Readonly<Record<VerifierToolName, string>> = {
   onTimePayments: "pagos a tiempo",
   historyMonths: "meses de historial",
   level: "nivel",
+  topClientShare: "concentración por cliente",
 };
 
 /**

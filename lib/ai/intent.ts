@@ -63,19 +63,27 @@ const INCOME_WORDS = /\b(ingreso|ingresos|gana|ganancia|recibe|sueldo|salario|in
 const ON_TIME_WORDS = /\b(a tiempo|puntual|al dia|atras|mora|cumplid|on time)/;
 const HISTORY_WORDS = /\b(historial|antiguedad|cuanto tiempo|hace cuanto|desde cuando|meses (en|con) belo|history)/;
 const LEVEL_WORDS = /\b(nivel|riesgo|perfil|level)\b/;
+const CONCENTRATION_WORDS = /\b(concentrad|concentracion|depende (mucho |demasiado |solo |solamente )?de (un|una|su|sus|algun|pocos|un solo|un unico) client|dependencia de (un|su|sus|pocos) client|cliente principal|principal cliente)/;
+
+/** Asks how much of the income depends on one client (the signed `topClientSharePct`). */
+export function asksClientConcentration(question: string): boolean {
+  return CONCENTRATION_WORDS.test(normalizeQuestion(question));
+}
 
 /** Tools a question needs, read without any model. */
 export function planQuestion(question: string): QuestionPlan {
   const text = normalizeQuestion(question);
   const calls: PlannedCall[] = [];
   const rentCOP = parseRentCOP(question);
+  const asksConcentration = CONCENTRATION_WORDS.test(text);
   const asksCoverage = (RENT_WORDS.test(text) && (COVERS_WORDS.test(text) || rentCOP !== null)) || (COVERS_WORDS.test(text) && rentCOP !== null);
 
   if (asksCoverage && rentCOP !== null) calls.push({ tool: "incomeVsRent", args: { rentCOP } });
-  else if (INCOME_WORDS.test(text)) calls.push({ tool: "incomeRange", args: {} });
+  else if (INCOME_WORDS.test(text) && !asksConcentration) calls.push({ tool: "incomeRange", args: {} });
   if (ON_TIME_WORDS.test(text)) calls.push({ tool: "onTimePayments", args: {} });
   if (HISTORY_WORDS.test(text)) calls.push({ tool: "historyMonths", args: {} });
   if (LEVEL_WORDS.test(text)) calls.push({ tool: "level", args: {} });
+  if (asksConcentration) calls.push({ tool: "topClientShare", args: {} });
 
   return { calls, needsRent: asksCoverage && rentCOP === null };
 }

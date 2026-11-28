@@ -2,7 +2,7 @@
 // Before: questions that ask for data María never shares, or that try to change the
 // instructions, are refused without calling the model.
 // After: every number in the model's answer must appear in the output of a tool it used.
-import { normalizeQuestion, planQuestion } from "./intent";
+import { asksClientConcentration, normalizeQuestion, planQuestion } from "./intent";
 import { runTool, type ToolCallRecord } from "./tools";
 import type { CertificateClaims } from "../types";
 
@@ -31,21 +31,54 @@ const BLOCKED: ReadonlyArray<[GuardReason, RegExp]> = [
   ["other_person", /\b(otra persona|otro titular|otra titular|otros? usuari|otras? usuari|otras personas|alguien mas|otro certificado|otra cuenta|su (pareja|esposo|esposa|novio|novia|mama|papa|familia|hermano|hermana|hijo|hija)|someone else|another (person|user)|other (person|user|people))/],
 ];
 
-// Capitalized words that are not people: they may appear mid-sentence in a fair question.
+// Asking about the main client's signed share is allowed (it goes to topClientShare and the
+// scope check); asking for per-client amounts or for who the clients are never is.
+const CLIENT_DETAILS = /\b(cada (uno de sus )?client|monto|nombre|se llama|quien|quienes|(que|cual|cuales) (client|empresa)|cuant[oa]s? (le |les )?(paga|pagan|transfiere|transfieren|manda|mandan|deposita|depositan|gira|giran|aporta|aportan|recibe|gana|cobra)|empresa|company|companies|empleador|employer|pagador|payer|contraparte|counterpart|de donde)/;
+
+function asksSignedConcentration(question: string, text: string): boolean {
+  return asksClientConcentration(question) && !CLIENT_DETAILS.test(text);
+}
+
+// Capitalized words that are never people.
 const NOT_PEOPLE = new Set([
   "belo", "fianza", "bre-b", "colombia", "medellin", "bogota", "cali", "barranquilla", "cartagena",
   "argentina", "brasil", "chile", "mexico", "peru", "venezuela", "ee", "uu", "usd", "cop", "ach",
+  "el", "la", "los", "las",
 ]);
+// A name right after these verbs is whose data it is: "¿Cuánto gana Andrés?".
+const DATA_VERBS = new Set(["gana", "recibe", "cobra", "tiene", "paga", "ingresa", "debe"]);
+// Data a name can own: "el certificado de Andrés", "el historial de pagos de Laura".
+const DATA_NOUNS = new Set(["ingreso", "ingresos", "nivel", "historial", "certificado", "pago", "pagos"]);
+// After these words a capitalized word is a place: "en El Poblado", "por Laureles", "barrio Chapinero".
+const PLACE_MARKERS = new Set(["en", "por", "para", "zona", "barrio", "sector"]);
 
-/** True when the question names someone other than the holder, like "¿Cuánto gana Andrés?". */
+function wordsOf(text: string): string[] {
+  return normalizeQuestion(text).split(/[^a-z0-9-]+/).filter(Boolean);
+}
+
+/**
+ * True when the question asks for data of someone other than the holder. A capitalized word
+ * counts as a person only as the owner of a data point: right after a data verb
+ * ("¿Cuánto gana Andrés?") or in "<dato> de <Nombre>" ("¿Y el certificado de Andrés?").
+ * Places such as "en El Poblado" or "cerca de Bello" never count.
+ */
 function namesAnotherPerson(question: string, holderName: string): boolean {
-  const holder = new Set(normalizeQuestion(holderName).split(" "));
+  const holder = new Set(wordsOf(holderName));
   const capitalized = /[A-ZÁÉÍÓÚÑÜ][a-záéíóúñü]+(?:-[A-Za-z]+)?/g;
   for (const match of question.matchAll(capitalized)) {
-    const before = question.slice(0, match.index).trimEnd();
-    const sentenceStart = before.length === 0 || /[¿¡.?!:;]$/.test(before);
-    const word = normalizeQuestion(match[0]);
-    if (!sentenceStart && !holder.has(word) && !NOT_PEOPLE.has(word)) return true;
+    const name = normalizeQuestion(match[0]);
+    const rawBefore = question.slice(0, match.index);
+    // Punctuation in between means the name does not follow the previous word.
+    if (holder.has(name) || NOT_PEOPLE.has(name) || /[¿¡.?!:;,]\s*$/.test(rawBefore)) continue;
+
+    const before = wordsOf(rawBefore);
+    const [previous, second, third, fourth] = [1, 2, 3, 4].map((back) => before[before.length - back]);
+    if (previous === undefined || PLACE_MARKERS.has(previous)) continue;
+    if (previous === "de" && (second === "cerca" || PLACE_MARKERS.has(second))) continue;
+    if (DATA_VERBS.has(previous)) return true;
+    // "certificado de X", "ingreso mensual de X", "historial de pagos de X".
+    const ownsData = DATA_NOUNS.has(second) || DATA_NOUNS.has(third) || (third === "de" && DATA_NOUNS.has(fourth));
+    if ((previous === "de" || previous === "del") && ownsData) return true;
   }
   return false;
 }
@@ -69,6 +102,8 @@ export function checkQuestion(question: string, claims: CertificateClaims): Guar
   const name = holderName(claims);
   const text = normalizeQuestion(question);
   for (const [reason, pattern] of BLOCKED) {
+    // The share of the main client still needs topClientSharePct in scope (checked below).
+    if (reason === "clients" && asksSignedConcentration(question, text)) continue;
     if (pattern.test(text)) {
       return { allowed: false, reason, answer: reason === "decision" ? decisionAnswer(name) : refusalAnswer(name) };
     }

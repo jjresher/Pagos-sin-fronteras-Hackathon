@@ -1,7 +1,8 @@
 // Read-only tools of the verifier AI. They read ONLY `claims.metrics` of a certificate that
 // was already verified, and only the keys in `claims.scope`. No tool returns transactions,
-// balances, per-client amounts or client names, and every number comes from lib/metrics.ts
-// and lib/rules.ts: the model only copies them.
+// balances, per-client amounts or client names (topClientShare is only the signed share of
+// the main client), and every number comes from lib/metrics.ts and lib/rules.ts: the model
+// only copies them.
 import { incomeVsRent as coversRent, requiredIncomeCOP } from "../metrics";
 import { INCOME_MULTIPLE } from "../rules";
 import type { CertificateClaims, ChatTraceItem, Level, Metrics, VerifierToolName } from "../types";
@@ -20,6 +21,7 @@ export interface IncomeRangeResult { authorized: true; incomeRangeCOP: [number, 
 export interface OnTimePaymentsResult { authorized: true; onTime: number; total: number }
 export interface HistoryMonthsResult { authorized: true; months: number }
 export interface LevelResult { authorized: true; level: Level }
+export interface TopClientShareResult { authorized: true; topClientSharePct: number }
 
 export type ToolResult =
   | NotAuthorized
@@ -27,7 +29,8 @@ export type ToolResult =
   | IncomeRangeResult
   | OnTimePaymentsResult
   | HistoryMonthsResult
-  | LevelResult;
+  | LevelResult
+  | TopClientShareResult;
 
 /** What the model gets back when it calls a tool that does not exist or with bad arguments. */
 export interface ToolError { error: "unknown_tool" | "invalid_arguments" }
@@ -45,7 +48,7 @@ export const TRACE_SOURCE = "dato firmado" as const;
 const MAX_RENT_COP = 1_000_000_000;
 
 export const VERIFIER_TOOL_NAMES: readonly VerifierToolName[] = [
-  "incomeVsRent", "incomeRange", "onTimePayments", "historyMonths", "level",
+  "incomeVsRent", "incomeRange", "onTimePayments", "historyMonths", "level", "topClientShare",
 ];
 
 function isToolName(value: unknown): value is VerifierToolName {
@@ -107,6 +110,13 @@ export function level(claims: CertificateClaims): LevelResult | NotAuthorized {
   return value && LEVELS.includes(value) ? { authorized: true, level: value } : NOT_AUTHORIZED;
 }
 
+/** Signed share of income from the main client, as a percentage. Never its name or amounts. */
+export function topClientShare(claims: CertificateClaims): TopClientShareResult | NotAuthorized {
+  const share = readMetric(claims, "topClientSharePct");
+  const valid = typeof share === "number" && Number.isFinite(share) && share >= 0 && share <= 100;
+  return valid ? { authorized: true, topClientSharePct: share } : NOT_AUTHORIZED;
+}
+
 /** Runs one tool with already validated arguments. */
 export function runTool(claims: CertificateClaims, tool: VerifierToolName, args: { rentCOP?: number } = {}): ToolCallRecord {
   const result: ToolResult = (() => {
@@ -116,6 +126,7 @@ export function runTool(claims: CertificateClaims, tool: VerifierToolName, args:
       case "onTimePayments": return onTimePayments(claims);
       case "historyMonths": return historyMonths(claims);
       case "level": return level(claims);
+      case "topClientShare": return topClientShare(claims);
     }
   })();
   return { tool, args: tool === "incomeVsRent" ? { rentCOP: args.rentCOP } : {}, result };
@@ -176,4 +187,5 @@ export const TOOL_DECLARATIONS: readonly ToolDeclaration[] = [
   { name: "onTimePayments", description: "Pagos con fecha límite hechos a tiempo: onTime de total, o authorized: false." },
   { name: "historyMonths", description: "Meses de historial en Belo: months, o authorized: false." },
   { name: "level", description: "Nivel de la persona: high (alto), medium (medio) o low (bajo), o authorized: false." },
+  { name: "topClientShare", description: "Qué porcentaje de su ingreso del último año aporta su cliente principal: topClientSharePct, o authorized: false. Nunca da nombres de clientes ni montos." },
 ];

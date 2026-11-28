@@ -55,6 +55,7 @@ function sentenceFor(record: ToolCallRecord): string {
   }
   if ("onTime" in result) return `Hizo a tiempo ${result.onTime} de ${result.total} pagos con fecha límite.`;
   if ("months" in result) return `Tiene ${result.months} meses de historial en Belo.`;
+  if ("topClientSharePct" in result) return `Su cliente principal aporta el ${result.topClientSharePct} % de su ingreso verificado.`;
   return `Su nivel es ${LEVEL_LABELS[result.level]}.`;
 }
 
@@ -65,6 +66,7 @@ export function helpAnswer(claims: CertificateClaims): string {
   if (runTool(claims, "incomeRange").result.authorized) topics.push("si su ingreso cubre un canon", "su rango de ingreso");
   if (runTool(claims, "onTimePayments").result.authorized) topics.push("si paga a tiempo");
   if (runTool(claims, "historyMonths").result.authorized) topics.push("sus meses de historial");
+  if (runTool(claims, "topClientShare").result.authorized) topics.push("qué tanto depende de su cliente principal");
   if (runTool(claims, "level").result.authorized) topics.push("su nivel");
   if (topics.length === 0) return refusalAnswer(name);
   const list = topics.length === 1 ? topics[0] : `${topics.slice(0, -1).join(", ")} y ${topics[topics.length - 1]}`;

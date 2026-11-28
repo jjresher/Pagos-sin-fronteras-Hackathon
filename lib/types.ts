@@ -101,7 +101,7 @@ export interface RentPayResponse { transaction: Transaction; metrics: Metrics }
 export interface ChatRequest { jti: string; question: string }
 
 /** Read-only tools the verifier AI can use; all of them read only the signed, in-scope metrics. */
-export type VerifierToolName = "incomeVsRent" | "incomeRange" | "onTimePayments" | "historyMonths" | "level";
+export type VerifierToolName = "incomeVsRent" | "incomeRange" | "onTimePayments" | "historyMonths" | "level" | "topClientShare";
 
 /** One tool behind an answer, for example `{ tool: "incomeVsRent", rule: "2× el canon", source: "dato firmado" }`. */
 export interface ChatTraceItem {
