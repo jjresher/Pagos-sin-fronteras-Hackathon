@@ -1,6 +1,6 @@
 import { getPerson, getTransactions } from "../data/source";
 import type {
-  Bond, BondRequest, CertificateClaims, CertificateCreateRequest,
+  ApiError, Bond, BondRequest, CertificateClaims, CertificateCreateRequest,
   CertificateCreateResponse, CertificateOpenRequest, CertificateOpenResponse,
   ChatRequest, ChatResponse, Metrics, RentPayRequest, RentPayResponse,
   Reserve, ReserveRequest, RevokeResponse,
@@ -25,8 +25,8 @@ export const mockApi = {
     if (!getPerson(request.personId)) throw new Error("Unknown simulated person");
     return { token: "mock-unsigned-token", jti: "mock-jti", accessCode: "MOCK23", expiresAt: "2026-12-05T00:00:00.000Z" };
   },
-  openCertificate(request: CertificateOpenRequest): CertificateOpenResponse {
-    if (request.accessCode !== "MOCK23") return { claims: null, valid: false, reason: "tampered" };
+  openCertificate(request: CertificateOpenRequest): CertificateOpenResponse | ApiError {
+    if (request.accessCode !== "MOCK23") return { error: { code: "code_not_found", message: "Este código no existe. Revísalo con quien te lo compartió." } };
     const person = getPerson("maria")!;
     const metrics = this.getMetrics(person.id);
     const scope: Array<keyof Metrics> = ["monthlyIncomeRangeCOP", "historyMonths", "onTimePayments", "level"];

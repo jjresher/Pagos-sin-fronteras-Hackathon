@@ -30,7 +30,7 @@ Next.js (App Router) + TypeScript estricto + Tailwind · Gemini con `@google/gen
 - `lib/types.ts`: tipos compartidos. Es la fuente de verdad; no dupliques tipos en otros archivos
 - `lib/data/source.ts`: única puerta a los datos de una persona
 - `lib/data/seed.ts`: datos simulados con semilla fija
-- `lib/metrics.ts`, `lib/rules.ts`, `lib/certificate.ts`, `lib/store.ts`: lógica del dominio
+- `lib/metrics.ts`, `lib/rules.ts`, `lib/certificate.ts`, `lib/store.ts`: lógica del dominio; `lib/certificate-service.ts` une firma, store y datos para las rutas de certificado
 - `lib/ai/`: cliente de Gemini, herramientas, prompts y caché de demo
 - `tests/`: unitarias en `tests/unit`, recorrido en `tests/e2e`
 
@@ -60,3 +60,13 @@ Next.js (App Router) + TypeScript estricto + Tailwind · Gemini con `@google/gen
 
 ## Si algo no está claro
 Pregunta antes de inventar una regla de negocio. Si una decisión no está en `docs/`, déjala anotada como `TODO(decisión):` y sigue con lo demás.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

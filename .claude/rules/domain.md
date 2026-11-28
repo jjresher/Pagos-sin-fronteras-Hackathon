@@ -19,7 +19,7 @@ paths:
 - Claims: `jti`, `sub`, `name`, `country`, `iat`, `exp` (7 días), `scope`, `metrics` (solo lo que está en `scope`, en rangos).
 - Código de acceso: 6 caracteres, alfabeto sin `0`, `O`, `1` ni `I`, un solo uso. El QR abre `/afianzadora?code=XXXXXX`.
 - Abrir devuelve `valid: false` con `reason` = `tampered`, `expired`, `revoked` o `used`.
-- El servidor solo guarda `jti`, código, estado de revocación y uso. Nunca expone movimientos al verificador.
+- El servidor solo guarda `jti`, código, el token firmado (solo claims autorizados), vencimiento, estado de revocación y uso. Nunca guarda ni expone movimientos al verificador.
 
 ## Datos
 - `lib/data/source.ts` expone `getPerson`, `getTransactions`, `getBalances`. Hoy lee el seed; mañana podría leer la API de Belo sin tocar nada más.

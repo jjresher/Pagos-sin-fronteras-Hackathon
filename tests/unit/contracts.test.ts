@@ -15,10 +15,10 @@ describe("simulated contract adapter", () => {
     const certificate = mockApi.createCertificate({ personId: "maria", scope: ["level"] });
     expect(certificate).toEqual({ token: expect.any(String), jti: expect.any(String), accessCode: expect.any(String), expiresAt: expect.any(String) });
     const opened = mockApi.openCertificate({ accessCode: certificate.accessCode });
-    expect(opened.valid).toBe(true);
-    expect(opened.claims?.metrics).not.toHaveProperty("topClientSharePct");
-    expect(opened.claims).not.toHaveProperty("transactions");
-    expect(mockApi.openCertificate({ accessCode: "INVALID" })).toEqual({ claims: null, valid: false, reason: "tampered" });
+    expect("valid" in opened && opened.valid).toBe(true);
+    expect("claims" in opened && opened.claims?.metrics).not.toHaveProperty("topClientSharePct");
+    expect("claims" in opened && opened.claims).not.toHaveProperty("transactions");
+    expect(mockApi.openCertificate({ accessCode: "INVALID" })).toMatchObject({ error: { code: "code_not_found" } });
     expect(mockApi.revokeCertificate(certificate.jti)).toEqual({ ok: true });
     const reserve = mockApi.getReserve("maria");
     expect(mockApi.updateReserve("maria", { action: "lock" })).toEqual(reserve);
