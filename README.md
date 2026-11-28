@@ -1,6 +1,6 @@
 # Fianza Belo
 
-Prototipo del reto «Plata sin fronteras» de Belo. Usa exclusivamente datos simulados. El recorrido previsto está en [`docs/demo-script.md`](docs/demo-script.md); esta rama entrega la base ejecutable y una página inicial.
+Prototipo del reto «Plata sin fronteras» de Belo. Usa exclusivamente datos simulados. María entra en `/maria` y la afianzadora en `/afianzadora`; ambas interfaces consumen los servicios y rutas del proyecto. El recorrido está en [`docs/demo-script.md`](docs/demo-script.md).
 
 ## Requisitos
 
@@ -8,13 +8,13 @@ Node.js 22 y npm. Instala dependencias con `npm ci` y arranca la app con `npm ru
 
 ## Variables
 
-Copia `.env.example` a `.env.local` y configura los valores necesarios para las funcionalidades que se implementen después. `npm run keys` imprime un par ES256 en formato de variables de entorno; guarda esa salida en `.env.local` sin versionarla. Las claves son para el certificado simulado.
+Copia `.env.example` a `.env.local`. `npm run keys` imprime un par ES256; copia las dos variables a `.env.local` sin versionarlas. Activa `DEMO_MODE=true` para respuestas de IA sin red y para el botón «Reiniciar demo» de la afianzadora. Sin Upstash, el estado vive en memoria y se pierde al reiniciar el servidor. Para repetir el recorrido, usa el reinicio de la demo y vuelve a cargar ambas interfaces.
 
 ## Verificación
 
 - `npm run lint`: ESLint y TypeScript estricto.
 - `npm test`: pruebas unitarias con Vitest.
 - `npm run build`: compilación de producción.
-- `npm run e2e`: smoke de Playwright; requiere Chromium, instalable con `npx playwright install chromium`.
+- `npm run e2e`: pruebas de Playwright, incluido el recorrido integrado; requiere Chromium, instalable con `npx playwright install chromium`.
 
-El recorrido completo de la demo y las reglas de negocio se implementan en los issues posteriores del [plan de implementación](docs/plan-implementacion.md).
+Los certificados emitidos son instantáneas: un pago actualiza el historial y los certificados nuevos, no los claims de uno ya emitido. Consulta el [contrato](docs/contracts.md) y el [plan de implementación](docs/plan-implementacion.md).

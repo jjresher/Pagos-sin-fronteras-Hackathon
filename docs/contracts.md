@@ -92,7 +92,7 @@ export interface ChatResponse { answer: string; trace?: ChatTraceItem[] }
 | `POST /api/chat` | `{ jti, question }` | `{ answer, trace? }` · `trace` vacío si se negó sin leer datos |
 | `POST /api/demo/reset` | — | `{ ok: true }` · solo con `DEMO_MODE=true` |
 
-Mientras una ruta no exista, quien la consume usa un mock con exactamente esta forma.
+Las interfaces del recorrido consumen estas rutas y lecturas de servidor reales sobre datos simulados. El adaptador `lib/mocks/api.ts` queda como fixture de pruebas de contrato; no participa en el flujo principal.
 
 ## Mock inicial y errores
 
