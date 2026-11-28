@@ -49,6 +49,29 @@ export interface Reserve {
   status: "building" | "locked" | "released";
 }
 
+/** Server-side view for María's reserve screen: every amount comes from lib/rules.ts. */
+export interface ReserveOverview {
+  /** Current reserve; `null` until the first one is created. */
+  reserve: Reserve | null;
+  /** Reserve a new `create` would open, sized with the current rent and level. */
+  plan: { rentCOP: number; months: 1 | 2 | 3; targetUSD: number };
+  balanceUSD: number;
+  /** What is still missing to reach the current reserve's target (0 without one). */
+  remainingUSD: number;
+}
+
+/** Server-side view for María's rent screen. */
+export interface RentOverview {
+  amountCOP: number;
+  counterparty: string;
+  channel: "BRE_B";
+  /** Due date of the next installment. */
+  dueDate: string;
+  /** False once this month's installment is paid. */
+  payable: boolean;
+  onTimePayments: Metrics["onTimePayments"];
+}
+
 export interface Bond {
   id: string;
   certJti: string;

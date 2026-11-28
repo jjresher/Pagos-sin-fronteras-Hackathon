@@ -44,6 +44,17 @@ export interface Reserve {
   status: 'building' | 'locked' | 'released';
 }
 
+// Vistas de servidor de /maria/reserva y /maria/arriendo (no son rutas de API)
+export interface ReserveOverview {
+  reserve: Reserve | null;
+  plan: { rentCOP: number; months: 1 | 2 | 3; targetUSD: number };
+  balanceUSD: number; remainingUSD: number;
+}
+export interface RentOverview {
+  amountCOP: number; counterparty: string; channel: 'BRE_B';
+  dueDate: string; payable: boolean; onTimePayments: Metrics['onTimePayments'];
+}
+
 export interface Bond { id: string; certJti: string; rentCOP: number; monthlyFeeCOP: number; status: 'issued'; }
 
 export interface ApiError { error: { code: string; message: string } }
@@ -115,6 +126,8 @@ Códigos de error de las rutas de certificado:
 - **Pago de arriendo:** paga la cuota siguiente a la última del historial, por Bre-B, con fecha `DEMO_AS_OF`, mismo monto e inmobiliaria del último arriendo. Solo se puede pagar la cuota que vence el mes siguiente o antes, así que es una vez por mes; repetir responde 409. El saldo del seed no cambia.
 - **Historial:** `getHistory` en `lib/data/source.ts` devuelve el seed más los pagos simulados. Métricas, certificados nuevos y `/maria` lo usan, así que un pago se ve en el siguiente certificado (María: pagos a tiempo de 36/36 a 37/37).
 - El estado vive en el mismo almacenamiento que los certificados: memoria o Upstash. Reiniciar el servidor en memoria borra reservas, fianzas y pagos.
+- **Pantallas de María:** `/maria`, `/maria/reserva` y `/maria/arriendo` se generan en el servidor con `getReserveOverview` y `getRentOverview` (`lib/simulation-service.ts`), de solo lectura. Dan la meta de una reserva nueva (canon y nivel actual), el saldo en USD, lo que falta para la meta (`remainingUSD`, el monto que envía «Completar reserva») y la próxima cuota de arriendo (`payable: false` cuando ya se pagó la del mes). Las mutaciones van por `POST /api/reserves/:personId` y `POST /api/rent/pay`, siempre después de un botón de confirmación.
+- El canon de la reserva es el del nuevo arriendo de la demo; no es editable para que coincida con la fianza.
 
 Las operaciones del mock no cambian estado.
 

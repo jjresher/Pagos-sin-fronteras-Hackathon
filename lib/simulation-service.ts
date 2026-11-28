@@ -5,7 +5,9 @@ import { calculateMetrics } from "./metrics";
 import { DEMO_AS_OF, monthlyBondFeeCOP, reserveMonths, reserveTargetUSD } from "./rules";
 import { getSimulationStore, type SimulationStore } from "./store";
 import { fail, readBody, type ServiceDeps, type ServiceResult } from "./service";
-import type { ApiError, Bond, Metrics, RentPayResponse, Reserve, ReserveRequest, Transaction } from "./types";
+import type {
+  ApiError, Bond, Metrics, RentOverview, RentPayResponse, Reserve, ReserveOverview, ReserveRequest, Transaction,
+} from "./types";
 
 const PERSON_NOT_FOUND = fail(404, "person_not_found", "No existe esta persona simulada.");
 const RESERVE_ACTIONS: ReadonlyArray<ReserveRequest["action"]> = ["create", "contribute", "lock", "release"];
@@ -139,6 +141,20 @@ function monthNumber(isoDate: string): number {
   return year * 12 + month;
 }
 
+type RentTransaction = Transaction & { dueDate: string };
+
+/** Last rent paid and the next installment, or `null` without a rent in the history. */
+function nextRentInstallment(history: Transaction[]): { lastRent: RentTransaction; dueDate: string; payable: boolean } | null {
+  const lastRent = history
+    .filter((item): item is RentTransaction => item.category === "rent" && item.direction === "out" && Boolean(item.dueDate))
+    .sort((left, right) => left.dueDate.localeCompare(right.dueDate))
+    .at(-1);
+  if (!lastRent) return null;
+  const dueDate = addMonths(lastRent.dueDate, 1);
+  // Only the installment due next month or earlier can be paid, so it is once per month.
+  return { lastRent, dueDate, payable: monthNumber(dueDate) <= monthNumber(DEMO_AS_OF) + 1 };
+}
+
 /**
  * Pays the next rent installment by Bre-B, dated on the demo's "today". Only the
  * installment due next month or earlier can be paid, so it is once per month.
@@ -147,17 +163,12 @@ export async function payRent(input: unknown, deps: ServiceDeps): Promise<Servic
   const personId = readBody(input).personId;
   if (typeof personId !== "string" || !getPerson(personId)) return PERSON_NOT_FOUND;
 
-  const history = await getHistory(personId, deps.simulation);
-  const lastRent = history
-    .filter((item): item is Transaction & { dueDate: string } => item.category === "rent" && item.direction === "out" && Boolean(item.dueDate))
-    .sort((left, right) => left.dueDate.localeCompare(right.dueDate))
-    .at(-1);
-  if (!lastRent) return fail(409, "no_rent_history", "No hay un arriendo para pagar.");
+  const next = nextRentInstallment(await getHistory(personId, deps.simulation));
+  if (!next) return fail(409, "no_rent_history", "No hay un arriendo para pagar.");
+  if (!next.payable) return fail(409, "rent_already_paid", "Ya pagaste el arriendo de este mes.");
+  const { lastRent, dueDate } = next;
 
-  const dueDate = addMonths(lastRent.dueDate, 1);
-  if (monthNumber(dueDate) > monthNumber(DEMO_AS_OF) + 1) return fail(409, "rent_already_paid", "Ya pagaste el arriendo de este mes.");
-
-  const transaction: Transaction & { dueDate: string } = {
+  const transaction: RentTransaction = {
     id: `${personId}-${dueDate.slice(0, 7)}-rent-simulated`,
     personId,
     date: DEMO_AS_OF,
@@ -171,4 +182,42 @@ export async function payRent(input: unknown, deps: ServiceDeps): Promise<Servic
   };
   if (!(await deps.simulation.addRentPayment(transaction))) return fail(409, "rent_already_paid", "Ya pagaste el arriendo de este mes.");
   return { status: 201, body: { transaction, metrics: await currentMetrics(personId, deps.simulation) } };
+}
+
+/** What María's rent screen shows before she confirms a payment. Read-only. */
+export async function getRentOverview(personId: string, simulation: SimulationStore = getSimulationStore()): Promise<RentOverview | ApiError> {
+  if (!getPerson(personId)) return PERSON_NOT_FOUND.body;
+  const history = await getHistory(personId, simulation);
+  const next = nextRentInstallment(history);
+  if (!next) return fail(409, "no_rent_history", "No hay un arriendo para pagar.").body;
+  return {
+    amountCOP: next.lastRent.amount,
+    counterparty: next.lastRent.counterparty,
+    channel: "BRE_B",
+    dueDate: next.dueDate,
+    payable: next.payable,
+    onTimePayments: calculateMetrics(history, DEMO_AS_OF).onTimePayments,
+  };
+}
+
+/**
+ * What María's reserve screen shows before she confirms an operation. Read-only.
+ * The rent is fixed to the demo's new lease (the same as the last rent paid), so the
+ * reserve matches the bond; the person cannot edit it.
+ */
+export async function getReserveOverview(personId: string, simulation: SimulationStore = getSimulationStore()): Promise<ReserveOverview | ApiError> {
+  if (!getPerson(personId)) return PERSON_NOT_FOUND.body;
+  const history = await getHistory(personId, simulation);
+  const next = nextRentInstallment(history);
+  if (!next) return fail(409, "no_rent_history", "No hay un arriendo para calcular la reserva.").body;
+  const { level } = calculateMetrics(history, DEMO_AS_OF);
+  const rentCOP = next.lastRent.amount;
+  const reserve = await simulation.getReserve(personId);
+  const remainingCents = reserve?.status === "building" ? Math.max(0, toCents(reserve.targetUSD) - toCents(reserve.savedUSD)) : 0;
+  return {
+    reserve,
+    plan: { rentCOP, months: reserveMonths(level), targetUSD: reserveTargetUSD(rentCOP, level) },
+    balanceUSD: getBalances(personId)?.USD ?? 0,
+    remainingUSD: remainingCents / 100,
+  };
 }
