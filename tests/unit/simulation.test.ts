@@ -6,7 +6,9 @@ import { verifyCertificate } from "../../lib/certificate";
 import { getHistory } from "../../lib/data/source";
 import { DEMO_AS_OF } from "../../lib/rules";
 import type { ServiceDeps } from "../../lib/service";
-import { getPersonMetrics, getReserve, issueBond, payRent, updateReserve } from "../../lib/simulation-service";
+import {
+  getPersonMetrics, getRentOverview, getReserve, getReserveOverview, issueBond, payRent, updateReserve,
+} from "../../lib/simulation-service";
 import {
   getSimulationStore, MemoryCertificateStore, MemorySimulationStore, UpstashCertificateStore,
   UpstashSimulationStore, type SimulationStore,
@@ -246,6 +248,49 @@ describe("rent payment", () => {
     expect(await getPersonMetrics("andres", deps.simulation)).toEqual(andresBefore);
     expect(await payRent({ personId: "nadie" }, deps)).toMatchObject({ status: 404 });
     expect(await payRent(null, deps)).toMatchObject({ status: 404 });
+  });
+});
+
+describe("María's screen overviews", () => {
+  it("plans María's reserve from her current rent and level, and tracks what is missing", async () => {
+    const deps = makeDeps();
+    expect(await getReserveOverview("maria", deps.simulation)).toEqual({
+      reserve: null, plan: { rentCOP: RENT, months: 1, targetUSD: 500 }, balanceUSD: 500, remainingUSD: 0,
+    });
+
+    await reserveAction(deps, "create", { rentCOP: RENT });
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { status: "building", savedUSD: 0 }, remainingUSD: 500 });
+    await reserveAction(deps, "contribute", { amountUSD: 120.1 });
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ remainingUSD: 379.9 });
+    await reserveAction(deps, "contribute", { amountUSD: 379.9 });
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { savedUSD: 500 }, remainingUSD: 0 });
+    await reserveAction(deps, "lock");
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { status: "locked" }, remainingUSD: 0 });
+  });
+
+  it("sizes the plan by level for the other profiles", async () => {
+    const deps = makeDeps();
+    expect(await getReserveOverview("andres", deps.simulation)).toMatchObject({ plan: { rentCOP: 1500000, months: 2, targetUSD: 750 }, balanceUSD: 100 });
+    expect(await getReserveOverview("laura", deps.simulation)).toMatchObject({ plan: { rentCOP: 1800000, months: 3, targetUSD: 1350 }, balanceUSD: 50 });
+  });
+
+  it("shows the next rent installment and switches to up to date after paying", async () => {
+    const deps = makeDeps();
+    expect(await getRentOverview("maria", deps.simulation)).toEqual({
+      amountCOP: RENT, counterparty: "Inmobiliaria", channel: "BRE_B", dueDate: "2026-12-05", payable: true,
+      onTimePayments: { total: 36, onTime: 36 },
+    });
+    await payRent({ personId: "maria" }, deps);
+    expect(await getRentOverview("maria", deps.simulation)).toEqual({
+      amountCOP: RENT, counterparty: "Inmobiliaria", channel: "BRE_B", dueDate: "2027-01-05", payable: false,
+      onTimePayments: { total: 37, onTime: 37 },
+    });
+  });
+
+  it("reports unknown people without reading anything", async () => {
+    const deps = makeDeps();
+    expect(await getReserveOverview("nadie", deps.simulation)).toEqual({ error: { code: "person_not_found", message: "No existe esta persona simulada." } });
+    expect(await getRentOverview("nadie", deps.simulation)).toEqual({ error: { code: "person_not_found", message: "No existe esta persona simulada." } });
   });
 });
 

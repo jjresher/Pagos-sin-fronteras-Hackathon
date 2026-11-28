@@ -1,18 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-test("Maria's mobile shell exposes the planned actions without moving money", async ({ page }) => {
+test("Maria's mobile home links to share, reserve and rent without moving money", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/maria");
   await expect(page.getByRole("heading", { name: "Fianza Belo" })).toBeVisible();
   await expect(page.getByText("Alto", { exact: true })).toBeVisible();
-  const shareLink = page.getByTestId("maria-share");
-  await expect(shareLink).toBeEnabled();
-  expect((await shareLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
-  for (const id of ["maria-reserve", "maria-rent"]) {
-    const button = page.getByTestId(id);
-    await expect(button).toBeDisabled();
-    expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  for (const [id, href] of [["maria-share", "/maria/compartir"], ["maria-reserve", "/maria/reserva"], ["maria-rent", "/maria/arriendo"]]) {
+    const link = page.getByTestId(id);
+    await expect(link).toHaveAttribute("href", href);
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
   await expect(page.getByText("Concepto para Belo · Hackathon 30X · datos simulados")).toBeVisible();
 });

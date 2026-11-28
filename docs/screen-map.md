@@ -1,6 +1,6 @@
 # Mapa de pantallas y estados · Fianza Belo
 
-Este mapa asigna los ocho pasos de `demo-script.md` a una superficie y a un estado observable. El esqueleto visual inicial de `/maria` y `/afianzadora` está implementado; las acciones siguen deshabilitadas hasta que los issues de flujo conecten APIs y confirmaciones. Los datos visibles en estas vistas son simulados.
+Este mapa asigna los ocho pasos de `demo-script.md` a una superficie y a un estado observable. `/maria` ya tiene Compartir, Reserva y Pagar arriendo conectados a las rutas reales; en `/afianzadora` las acciones que faltan siguen deshabilitadas hasta que sus issues las conecten. Los datos visibles en estas vistas son simulados.
 
 | Paso | Ruta y estado | Acción principal / `data-testid` | Evidencia visible |
 | --- | --- | --- | --- |
@@ -8,15 +8,17 @@ Este mapa asigna los ocho pasos de `demo-script.md` a una superficie y a un esta
 | 2. Nivel y compartir | `/maria`, inicio → selección → consentimiento → código | `maria-share`, luego `share-consent`, `generate-code`, `revoke-code` | Nivel alto, métricas legibles, casillas de alcance, autorización expresa, código y vencimiento. Sin consentimiento no hay código. |
 | 3. Verificar | `/afianzadora`, código → cargando → válido o error | `open-certificate` | «Verificado por Belo», vigencia y solo claims autorizados; error para alterado, vencido, revocado o usado. |
 | 4. Preguntar | `/afianzadora`, certificado válido → respuesta | `chat-question`, `ask-belo` | Respuesta sobre canon; negativa a pagos por cliente y cualquier dato fuera del alcance. |
-| 5. Reserva | `/maria`, en construcción → resumen → confirmación → bloqueada | `maria-reserve`, `confirm-reserve`, `confirm-lock` | Monto de API, contragarantía a favor de afianzadora, reserva en saldo y estado bloqueado. Cancelar no muta. |
+| 5. Reserva | `/maria/reserva`, sin reserva → en construcción → completa → bloqueada; cada paso abre un resumen con confirmar/cancelar | `maria-reserve`, luego `start-reserve` → `confirm-reserve`, `start-contribute` → `confirm-contribute`, `start-lock` → `confirm-lock`; `cancel-operation`; estado en `reserve-status`, canon fijo en `reserve-rent` | «Canon del nuevo arriendo» y monto de API, contragarantía a favor de afianzadora, reserva en saldo y estado bloqueado. Cancelar no muta. |
 | 6. Fianza | `/afianzadora`, reserva bloqueada → emitida | `issue-bond` | Canon y prima devueltos por API, etiqueta de simulación. |
-| 7. Arriendo | `/maria`, resumen → confirmación → pagado | `maria-rent`, `confirm-rent` | Medio Bre-B, canon de API y un mes adicional en el historial. Cancelar no muta. |
+| 7. Arriendo | `/maria/arriendo`, resumen → confirmación → pagado (o «Estás al día») | `maria-rent`, luego `start-rent` → `confirm-rent`; `cancel-operation`; estado en `rent-status`, historial en `rent-on-time` | Medio Bre-B, canon de API y un mes adicional en el historial (36 de 36 → 37 de 37). Cancelar no muta. |
 | 8. Reuso | `/afianzadora`, código ya usado | `open-certificate` | Rechazo explícito «código ya usado» sin claims. |
 
 ## Componentes base y adaptación
 
 - `SurfaceCard`: agrupa información de un solo paso. Variante oscura en María y clara en afianzadora.
-- `ActionButton`: altura mínima de 44 px, foco visible, estado deshabilitado. Los botones del esqueleto no ejecutan mutaciones.
+- `ActionButton` y `ActionLink`: altura mínima de 44 px, foco visible, estado deshabilitado, variantes principal y secundaria.
+- `ConfirmPanel`: resumen de una operación con plata, aviso de simulación, error con «Reintentar», y botones confirmar/cancelar. Nada se envía hasta confirmar; cancelar solo cierra el panel.
+- `MariaScreen` y `SummaryRow`: marco de las pantallas internas de María (regreso, título, pie) y filas etiqueta/valor de los resúmenes.
 - `DemoFooter`: aviso fijo «Concepto para Belo · Hackathon 30X · datos simulados» en ambas apps.
 - `/maria`: móvil primero a 390 px, fondo casi negro, tarjetas carbón y verde en acciones. Las futuras pantallas internas usarán encabezado con regreso, secciones agrupadas y espacio para la barra inferior sin tapar controles.
 - `/afianzadora`: escritorio primero, solicitud y código en columna principal; preguntas y fianza en la secundaria. En móvil se apilan.
