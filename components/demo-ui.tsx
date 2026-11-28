@@ -7,14 +7,14 @@ export function DemoFooter({ dark = false, children }: { dark?: boolean; childre
 }
 
 export function SurfaceCard({ children, dark = false, className = "" }: { children: ReactNode; dark?: boolean; className?: string }) {
-  return <section className={`rounded-[22px] p-5 ${dark ? "border border-[#343b37] bg-[#202624]" : "bg-white"} ${className}`}>{children}</section>;
+  return <section className={`rounded-[22px] p-5 ${dark ? "border border-[#3a3a3a] bg-[#252525]" : "bg-white"} ${className}`}>{children}</section>;
 }
 
 type ButtonVariant = "primary" | "secondary";
 
 const DARK_VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-[#b9f5d0] text-[#10221a] focus-visible:outline-[#b9f5d0]",
-  secondary: "border border-[#424c46] text-[#e5eee8] hover:border-[#b9f5d0] hover:text-[#b9f5d0] focus-visible:outline-[#b9f5d0]",
+  primary: "bg-[#2df5ae] text-[#10221a] focus-visible:outline-[#2df5ae]",
+  secondary: "border border-[#424c46] text-[#e5eee8] hover:border-[#2df5ae] hover:text-[#2df5ae] focus-visible:outline-[#2df5ae]",
 };
 
 const LIGHT_VARIANTS: Record<ButtonVariant, string> = {
@@ -52,9 +52,9 @@ export function ActionLink({ children, testId, href, dark = false, variant = "pr
 export function MariaScreen({ title, children, backHref = "/maria/huella" }: { title: string; children: ReactNode; backHref?: string }) {
   return (
     <main className="min-h-screen bg-[#e8ece9] text-[#f4f7f4] min-[481px]:py-5">
-      <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col gap-6 bg-[#101312] px-5 pb-10 pt-6 min-[481px]:min-h-[calc(100vh-40px)] min-[481px]:rounded-[28px] min-[481px]:border min-[481px]:border-[#343b37]">
+      <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col gap-6 bg-[#141414] px-5 pb-10 pt-6 min-[481px]:min-h-[calc(100vh-40px)] min-[481px]:rounded-[28px] min-[481px]:border min-[481px]:border-[#3a3a3a]">
         <header className="relative flex min-h-12 items-center justify-center">
-          <Link href={backHref} aria-label="Volver" className="absolute left-0 flex h-11 w-11 items-center justify-start rounded-full text-[#f4f7f4] focus-visible:outline-2 focus-visible:outline-[#b9f5d0]"><ArrowLeft size={24} strokeWidth={1.8} /></Link>
+          <Link href={backHref} aria-label="Volver" className="absolute left-0 flex h-11 w-11 items-center justify-start rounded-full text-[#f4f7f4] focus-visible:outline-2 focus-visible:outline-[#2df5ae]"><ArrowLeft size={24} strokeWidth={1.8} /></Link>
           <h1 className="px-12 text-center text-xl font-semibold tracking-tight">{title}</h1>
         </header>
         {children}
@@ -67,8 +67,8 @@ export function MariaScreen({ title, children, backHref = "/maria/huella" }: { t
 /** One summary row: label on the left, value from the API on the right. */
 export function SummaryRow({ label, value, testId }: { label: string; value: ReactNode; testId?: string }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-[#343b37] py-3 last:border-b-0">
-      <dt className="min-w-0 text-sm text-[#aeb8b1]">{label}</dt>
+    <div className="flex items-start justify-between gap-4 border-b border-[#3a3a3a] py-3 last:border-b-0">
+      <dt className="min-w-0 text-sm text-[#b7b7b7]">{label}</dt>
       <dd data-testid={testId} className="min-w-0 text-right text-sm font-medium tabular-nums break-words">{value}</dd>
     </div>
   );
@@ -93,7 +93,7 @@ export function ConfirmPanel({ title, children, confirmLabel, confirmTestId, pen
   onCancel: () => void;
 }) {
   return (
-    <SurfaceCard dark className="flex flex-col gap-4 border border-[#2af5ad]/40">
+    <SurfaceCard dark className="flex flex-col gap-4 border border-[#2df5ae]/40">
       <div role="region" aria-labelledby="confirm-title" data-testid="confirm-panel" className="flex flex-col gap-4">
         <h2 id="confirm-title" className="text-lg font-semibold">{title}</h2>
         {children}
