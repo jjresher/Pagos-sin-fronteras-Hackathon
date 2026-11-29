@@ -4,6 +4,7 @@ import { POST } from "../../app/api/chat/route";
 import { GEMINI_MODEL, MODEL_TIMEOUT_MS, modelFromEnv, PROVIDER_DEADLINE_MS, type VerifierModel, type VerifierModelRequest } from "../../lib/ai/client";
 import { checkAnswer, checkQuestion, numberValues } from "../../lib/ai/guard";
 import { parseRentCOP, planQuestion } from "../../lib/ai/intent";
+import { SUGGESTED_QUESTIONS } from "../../lib/ai/suggested-questions";
 import { cachedAnswer, cachedQuestions } from "../../lib/ai/templates";
 import {
   historyMonths, incomeRange, incomeVsRent, level, onTimePayments, runModelToolCall, runTool,
@@ -552,7 +553,24 @@ describe("demo mode", () => {
     expect(rent.status).toBe(200);
     expect(await rent.json()).toEqual({ answer: RENT_ANSWER, trace: RENT_TRACE });
     expect(await (await chat(CLIENTS_QUESTION)).json()).toEqual({ answer: REFUSAL, trace: [] });
+    // Every suggested question of the insurer chat is a script step: none reaches the network.
+    for (const { text } of SUGGESTED_QUESTIONS) {
+      const response = await chat(text);
+      expect(response.status, text).toBe(200);
+      expect((await response.json()).answer, text).toContain("María");
+    }
     expect(network).not.toHaveBeenCalled();
+  });
+
+  it("answers every suggested question from the cache, for any holder, without the model", async () => {
+    expect(cachedQuestions()).toEqual(expect.arrayContaining(SUGGESTED_QUESTIONS.map(({ text }) => text)));
+    for (const personId of ["maria", "simon"]) {
+      for (const { text } of SUGGESTED_QUESTIONS) {
+        const { body, model } = await ask(text, { demoMode: true, personId });
+        expect(model?.calls, `${personId}: ${text}`).toBe(0);
+        expect(body.answer.length, `${personId}: ${text}`).toBeGreaterThan(0);
+      }
+    }
   });
 });
 
