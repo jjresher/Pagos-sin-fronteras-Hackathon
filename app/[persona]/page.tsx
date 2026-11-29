@@ -3,9 +3,9 @@ import { Bell, ChevronRight, CircleHelp, CreditCard, Home, Landmark, Plus, QrCod
 import { DemoFooter } from "@/components/demo-ui";
 import { getBalances } from "@/lib/data/source";
 import { formatCOP, formatDate, formatUSD } from "@/lib/format";
-import { getPersonMetrics, getRentOverview, getReserveOverview } from "@/lib/simulation-service";
+import { getBalanceBreakdown, getPersonMetrics, getRentOverview, getReserveOverview } from "@/lib/simulation-service";
 import type { ApiError, RentOverview, ReserveOverview } from "@/lib/types";
-import { BalanceVisibility } from "./BalanceVisibility";
+import { BalanceCard } from "./BalanceCard";
 import { personaFrom, personaPath } from "./profiles";
 
 const LEVEL_LABELS: Record<string, string> = { high: "Alto", medium: "Medio", low: "Bajo" };
@@ -32,8 +32,10 @@ export default async function PersonaHomePage({ params }: { params: Promise<{ pe
   const profile = await personaFrom(params);
   const { personId } = profile;
   const path = (suffix = "") => personaPath(profile, suffix);
-  const [metrics, reserveOverview, rentOverview] = await Promise.all([
+  const [metrics, reserveOverview, rentOverview, breakdown] = await Promise.all([
     getPersonMetrics(personId), getReserveOverview(personId), getRentOverview(personId),
+    // If the reserve cannot be read, the card shows only the total.
+    getBalanceBreakdown(personId).then((result) => ("error" in result ? null : result), () => null),
   ]);
   const balance = getBalances(personId);
   if ("error" in metrics) return <main className="mx-auto min-h-screen max-w-[480px] bg-[#141414] px-6 py-10 text-white"><p role="alert">No se pudieron cargar tus datos: {metrics.error.message}</p><DemoFooter dark /></main>;
@@ -50,7 +52,7 @@ export default async function PersonaHomePage({ params }: { params: Promise<{ pe
           <div className="flex gap-1"><button type="button" disabled aria-label="Ayuda, simulado" className="flex size-11 items-center justify-center rounded-full bg-[#252525] text-[#8a948e]"><CircleHelp size={21} /></button><button type="button" disabled aria-label="Notificaciones, simulado" className="flex size-11 items-center justify-center rounded-full bg-[#252525] text-[#8a948e]"><Bell size={21} /></button></div>
         </header>
 
-        <section aria-label="Saldo simulado" className={`${shellCard} p-5`}><div className="mb-3 flex items-center justify-between text-sm text-[#b7b7b7]"><span>Saldo disponible · simulado</span><span>USD</span></div><BalanceVisibility amount={formatUSD(balance?.USD ?? 0)} /><p className="mt-4 text-xs text-[#b7b7b7]">Tu plata en dólares, en un solo lugar.</p></section>
+        <BalanceCard breakdown={breakdown} totalUSD={balance?.USD ?? 0} reserveHref={path("/reserva")} />
 
         <section className="rounded-[24px] border border-[#3a3a3a] bg-[#252525] p-4"><div className="flex items-start gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#294b3a] text-[#2df5ae]"><Sparkles size={25} aria-hidden="true" /></span><div className="min-w-0"><p className="text-sm font-medium text-[#2df5ae]">Huella · nivel {level}</p><h2 className="mt-1 text-[19px] font-semibold leading-[1.17]">Arrienda sin codeudor: tu historial en Belo ya puede ser tu fiador</h2></div></div><Link href={path("/huella")} data-testid="view-huella" className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#2df5ae] px-5 text-base font-semibold text-[#102018] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Ver mi Huella <ChevronRight size={19} aria-hidden="true" /></Link></section>
 
