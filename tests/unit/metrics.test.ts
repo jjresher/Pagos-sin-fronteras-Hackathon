@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getTransactions } from "../../lib/data/source";
+import { getBalances, getPerson, getTransactions } from "../../lib/data/source";
 import { calculateMetrics, incomeVsRent } from "../../lib/metrics";
 import { DEMO_AS_OF, determineLevel, INCOME_MULTIPLE, monthlyBondFeeCOP, monthlyBondFeePct, reserveTargetUSD } from "../../lib/rules";
 import type { Transaction } from "../../lib/types";
@@ -7,8 +7,7 @@ import type { Transaction } from "../../lib/types";
 describe("synthetic profiles", () => {
   it.each([
     ["maria", 18, 18, 36, 36, 50, [8000000, 10500000], "high"],
-    ["andres", 18, 16, 36, 34, 80, [4000000, 8000000], "medium"],
-    ["laura", 4, 4, 8, 8, 100, [5500000, 6500000], "low"],
+    ["simon", 18, 18, 36, 30, 60, [5000000, 6500000], "low"],
   ] as const)("calculates %s golden values", (personId, history, income, total, onTime, share, range, level) => {
     const metrics = calculateMetrics(getTransactions(personId), DEMO_AS_OF);
     expect(metrics.historyMonths).toBe(history);
@@ -18,6 +17,19 @@ describe("synthetic profiles", () => {
     expect(metrics.monthlyIncomeRangeCOP).toEqual(range);
     expect(metrics.level).toBe(level);
     expect(metrics.minMonthlyBalanceAvgCOP).toBeGreaterThanOrEqual(0);
+  });
+
+  it("keeps Simón's late payments and a USD balance below his reserve target", () => {
+    expect(getPerson("simon")).toMatchObject({ name: "Simón", country: "CO" });
+    expect(getPerson("andres")).toBeUndefined();
+    expect(getPerson("laura")).toBeUndefined();
+    const history = getTransactions("simon");
+    expect(new Set(history.map((item) => item.date.slice(0, 7))).size).toBe(18);
+    const late = history.filter((item) => item.dueDate && item.date > item.dueDate);
+    expect(late).toHaveLength(6);
+    expect(history.filter((item) => item.category === "rent").every((item) => item.amount === 2000000)).toBe(true);
+    const { level } = calculateMetrics(history, DEMO_AS_OF);
+    expect(getBalances("simon")!.USD).toBeLessThan(reserveTargetUSD(2000000, level));
   });
 
   it("uses conservative income boundary and documented amounts", () => {
