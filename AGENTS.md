@@ -5,6 +5,8 @@ Prototipo para el reto "Plata sin fronteras" de Belo (Hackathon 30X). Una person
 ## Documentación (`docs/`)
 - `idea.md`: problema, flujo del producto, personas simuladas y alcance.
 - `demo-script.md`: recorrido de la demo y pantallas que debe mostrar.
+- `pitch.md`: pitch de 3 minutos, guion del video de respaldo y preguntas del jurado.
+- `entrega.md`: lista de comprobación y plan de respaldo para la entrega final.
 - `contracts.md`: tipos compartidos, rutas de API y variables de entorno.
 - `context.md`: investigación del reto, países, restricciones legales, competencia y decisiones de producto.
 - `plan-equipo.md`: reparto, cronograma y lista de entrega del equipo.
