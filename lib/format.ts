@@ -38,6 +38,7 @@ const TRACE_LABELS: Readonly<Record<VerifierToolName, string>> = {
   historyMonths: "meses de historial",
   level: "nivel",
   topClientShare: "concentración por cliente",
+  levelExplanation: "explicación del nivel",
 };
 
 /**

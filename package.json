@@ -10,12 +10,14 @@
     "lint": "eslint . && tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "keys": "node scripts/generate-keys.mjs"
+    "keys": "node scripts/generate-keys.mjs",
+    "video:record": "playwright test -c video/recording/playwright.record.config.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
     "@upstash/redis": "^1.41.1",
     "jose": "^6.2.18",
+    "lucide-react": "^1.83.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

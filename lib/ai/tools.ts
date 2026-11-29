@@ -3,6 +3,7 @@
 // balances, per-client amounts or client names (topClientShare is only the signed share of
 // the main client), and every number comes from lib/metrics.ts and lib/rules.ts: the model
 // only copies them.
+import { explainSignedLevel, type SignedLevelExplanation } from "../evidence";
 import { incomeVsRent as coversRent, requiredIncomeCOP } from "../metrics";
 import { INCOME_MULTIPLE } from "../rules";
 import type { CertificateClaims, ChatTraceItem, Level, Metrics, VerifierToolName } from "../types";
@@ -22,6 +23,7 @@ export interface OnTimePaymentsResult { authorized: true; onTime: number; total:
 export interface HistoryMonthsResult { authorized: true; months: number }
 export interface LevelResult { authorized: true; level: Level }
 export interface TopClientShareResult { authorized: true; topClientSharePct: number }
+export type LevelExplanationResult = { authorized: true } & SignedLevelExplanation;
 
 export type ToolResult =
   | NotAuthorized
@@ -30,7 +32,8 @@ export type ToolResult =
   | OnTimePaymentsResult
   | HistoryMonthsResult
   | LevelResult
-  | TopClientShareResult;
+  | TopClientShareResult
+  | LevelExplanationResult;
 
 /** What the model gets back when it calls a tool that does not exist or with bad arguments. */
 export interface ToolError { error: "unknown_tool" | "invalid_arguments" }
@@ -48,7 +51,7 @@ export const TRACE_SOURCE = "dato firmado" as const;
 const MAX_RENT_COP = 1_000_000_000;
 
 export const VERIFIER_TOOL_NAMES: readonly VerifierToolName[] = [
-  "incomeVsRent", "incomeRange", "onTimePayments", "historyMonths", "level", "topClientShare",
+  "incomeVsRent", "incomeRange", "onTimePayments", "historyMonths", "level", "topClientShare", "levelExplanation",
 ];
 
 function isToolName(value: unknown): value is VerifierToolName {
@@ -117,6 +120,15 @@ export function topClientShare(claims: CertificateClaims): TopClientShareResult 
   return valid ? { authorized: true, topClientSharePct: share } : NOT_AUTHORIZED;
 }
 
+/**
+ * Why the signed level is what it is (`explainSignedLevel` in lib/evidence.ts): the authorized
+ * factors against the thresholds of lib/rules.ts, and which ones the certificate does not share.
+ */
+export function levelExplanation(claims: CertificateClaims): LevelExplanationResult | NotAuthorized {
+  const explanation = explainSignedLevel(claims);
+  return explanation ? { authorized: true, ...explanation } : NOT_AUTHORIZED;
+}
+
 /** Runs one tool with already validated arguments. */
 export function runTool(claims: CertificateClaims, tool: VerifierToolName, args: { rentCOP?: number } = {}): ToolCallRecord {
   const result: ToolResult = (() => {
@@ -127,6 +139,7 @@ export function runTool(claims: CertificateClaims, tool: VerifierToolName, args:
       case "historyMonths": return historyMonths(claims);
       case "level": return level(claims);
       case "topClientShare": return topClientShare(claims);
+      case "levelExplanation": return levelExplanation(claims);
     }
   })();
   return { tool, args: tool === "incomeVsRent" ? { rentCOP: args.rentCOP } : {}, result };
@@ -151,7 +164,12 @@ export function isAuthorized(record: ToolCallRecord): boolean {
 
 /** Plain-language rule each tool applied, for the trace under the answer. */
 function ruleFor(record: ToolCallRecord): string | undefined {
-  if (record.result.authorized && "multiple" in record.result) return `${record.result.multiple}× el canon`;
+  const { result } = record;
+  if (result.authorized && "multiple" in result) return `${result.multiple}× el canon`;
+  if (result.authorized && "factors" in result) {
+    const onTime = result.factors.find((factor) => factor.metric === "onTimePayments");
+    if (onTime && "minPercent" in onTime) return `${onTime.minPercent} % a tiempo`;
+  }
   return undefined;
 }
 
@@ -188,4 +206,8 @@ export const TOOL_DECLARATIONS: readonly ToolDeclaration[] = [
   { name: "historyMonths", description: "Meses de historial en Belo: months, o authorized: false." },
   { name: "level", description: "Nivel de la persona: high (alto), medium (medio) o low (bajo), o authorized: false." },
   { name: "topClientShare", description: "Qué porcentaje de su ingreso del último año aporta su cliente principal: topClientSharePct, o authorized: false. Nunca da nombres de clientes ni montos." },
+  {
+    name: "levelExplanation",
+    description: "Explica el nivel con los datos firmados que la persona autorizó: level, comparedLevel (el nivel con cuyos umbrales se compara: el siguiente, o high si ya es alto), factors (cada dato autorizado con su valor, su umbral y meets) y unshared (datos que el certificado no incluye; nunca supongas su valor ni que son la causa), o authorized: false.",
+  },
 ];

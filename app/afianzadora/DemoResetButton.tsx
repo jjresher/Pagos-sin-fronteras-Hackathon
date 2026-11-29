@@ -1,13 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type ResetState = "idle" | "pending" | "done" | "error";
 
 /** Discreet demo-only control: asks for confirmation, then clears the simulated state. */
 export default function DemoResetButton() {
-  const router = useRouter();
   const [state, setState] = useState<ResetState>("idle");
 
   async function reset() {
@@ -17,7 +15,8 @@ export default function DemoResetButton() {
     try {
       const response = await fetch("/api/demo/reset", { method: "POST" });
       setState(response.ok ? "done" : "error");
-      if (response.ok) router.refresh();
+      // Refreshing only server components preserves stale client claims and bonds.
+      if (response.ok) window.location.reload();
     } catch {
       setState("error");
     }

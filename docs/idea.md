@@ -17,8 +17,7 @@ En Colombia, Argentina, Brasil, México, Chile y Perú, para arrendar piden ingr
 
 ## Personas del seed (18 meses, semilla fija)
 - **María** (estable, nivel alto): venezolana con PPT, diseñadora freelance en Medellín. 3 clientes en EE. UU., uno hace 2 años; ingreso ≈ US$2.000–2.600 al mes por ACH y link de cobro; arriendo $2.000.000 por Bre-B, siempre a tiempo. Belo es su primera cuenta en Colombia.
-- **Andrés** (irregular, nivel medio): ingresos variables, 2 pagos tarde, un cliente aporta el 80 %.
-- **Laura** (poco historial, nivel bajo): 4 meses de movimientos.
+- **Simón Mejía** (contraste, nivel bajo): freelance en Bogotá con 2 clientes; 18 meses de historial, pero 6 de 36 pagos con fecha límite hechos tarde (30/36). Arriendo $2.000.000. Su meta de reserva es 3 cánones (US$1.500) y solo tiene US$300, así que puede empezarla pero no completarla.
 
 Canales simulados: ACH, link de cobro, conversión USD→COP, Bre-B, belotag, compra automática.
 

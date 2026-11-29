@@ -1,0 +1,27 @@
+{
+  "name": "fianza-belo-video",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Pitch animado de 3 minutos (issue #54), compuesto con Remotion a partir del PPTX de docs/references/pitch.",
+  "type": "module",
+  "scripts": {
+    "extract": "node scripts/extract-pptx.mjs",
+    "studio": "npm run extract && remotion studio src/index.ts",
+    "render": "npm run extract && remotion render src/index.ts Pitch out/fianza-belo-pitch.mp4 --codec=h264 --crf=18",
+    "still": "remotion still src/index.ts Pitch out/still.png",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.547",
+    "@remotion/media-parser": "^4.0.547",
+    "fflate": "^0.8.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.547"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "typescript": "^5.9.3"
+  }
+}

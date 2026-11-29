@@ -5,6 +5,8 @@ Prototipo para el reto "Plata sin fronteras" de Belo (Hackathon 30X). Una person
 ## Documentación (`docs/`)
 - `idea.md`: problema, flujo del producto, personas simuladas y alcance.
 - `demo-script.md`: recorrido de la demo y pantallas que debe mostrar.
+- `pitch.md`: reglas de lenguaje del pitch, preguntas del jurado y cómo se produce el video de 3 minutos (`video/`).
+- `entrega.md`: lista de comprobación y plan de respaldo para la entrega final.
 - `contracts.md`: tipos compartidos, rutas de API y variables de entorno.
 - `context.md`: investigación del reto, países, restricciones legales, competencia y decisiones de producto.
 - `plan-equipo.md`: reparto, cronograma y lista de entrega del equipo.
@@ -18,13 +20,13 @@ Lee `idea.md`, `demo-script.md` y `contracts.md` antes de crear una pantalla, un
 - `npm test`: Vitest (unitarias)
 - `npm run e2e`: Playwright (recorrido de `docs/demo-script.md`)
 - `npm run keys`: genera el par de llaves ES256 para `.env.local`
-- Antes de cada commit: `npm run lint && npm test`. Antes de un PR a `main`, además `npm run e2e`.
+- Antes de cada commit: `npm run lint && npm test`. Antes de un PR a `develop`, además `npm run e2e`.
 
 ## Stack
 Next.js (App Router) + TypeScript estricto + Tailwind · Gemini con `@google/genai` · firma JWS ES256 con `jose` · Upstash Redis (store en memoria si faltan sus variables) · Vercel · Vitest + Playwright · npm.
 
 ## Estructura
-- `app/maria/`: app móvil de la persona
+- `app/[persona]/`: app móvil de la persona (`/maria` y `/simon`; perfiles en `app/[persona]/profiles.ts`)
 - `app/afianzadora/`: portal web de la afianzadora
 - `app/api/`: rutas; las formas de request y response están en `docs/contracts.md`
 - `lib/types.ts`: tipos compartidos. Es la fuente de verdad; no dupliques tipos en otros archivos
@@ -56,7 +58,7 @@ Next.js (App Router) + TypeScript estricto + Tailwind · Gemini con `@google/gen
 2. Implementa en cambios pequeños, en una rama (`a/...`, `b/...`, `c/...`).
 3. Escribe o actualiza las pruebas y corre `npm run lint && npm test`.
 4. Commits en español, en imperativo y cortos (`Agrega verificación de firma`). Sin líneas `Co-Authored-By` ni enlaces de sesión.
-5. PR a `main` solo con las pruebas en verde. `main` se despliega solo en Vercel.
+5. PR de trabajo a `develop` solo con las pruebas en verde. `main` es producción y se despliega solo en Vercel; promover `develop` a `main` mediante un PR de release revisado y aprobado por el equipo.
 
 ## Si algo no está claro
 Pregunta antes de inventar una regla de negocio. Si una decisión no está en `docs/`, déjala anotada como `TODO(decisión):` y sigue con lo demás.

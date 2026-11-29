@@ -46,11 +46,38 @@ async function runMariaFlow(deps: ServiceDeps): Promise<CertificateCreateRespons
   expect((await issueBond({ jti: certificate.jti, rentCOP: RENT }, deps)).status).toBe(201);
   const paid = await payRent({ personId: "maria" }, deps);
   expect(paid.status).toBe(201);
-  expect(paid.body).toMatchObject({ metrics: { onTimePayments: { total: 37, onTime: 37 } } });
+  expect(paid.body).toMatchObject({ metrics: { onTimePayments: { total: 37, onTime: 37 } }, balanceCOP: 0 });
+  return certificate;
+}
+
+/** Simón's flow: share, start the reserve, put in his whole USD balance, fail to complete it, fail to pay the rent in pesos. */
+async function runSimonFlow(deps: ServiceDeps): Promise<CertificateCreateResponse> {
+  const certificate = (await createCertificate({ personId: "simon", scope: ["level", "onTimePayments"] }, deps)).body as CertificateCreateResponse;
+  expect((await updateReserve("simon", { action: "create", rentCOP: RENT }, deps)).status).toBe(201);
+  expect((await updateReserve("simon", { action: "contribute", amountUSD: 300 }, deps)).status).toBe(200);
+  expect(await updateReserve("simon", { action: "contribute", amountUSD: 1200 }, deps)).toMatchObject({ status: 400, body: { error: { code: "insufficient_balance" } } });
+  expect(await updateReserve("simon", { action: "lock" }, deps)).toMatchObject({ status: 409, body: { error: { code: "reserve_incomplete" } } });
+  expect(await issueBond({ jti: certificate.jti, rentCOP: RENT }, deps)).toMatchObject({ status: 409, body: { error: { code: "reserve_not_locked" } } });
+  expect(await payRent({ personId: "simon" }, deps)).toMatchObject({ status: 409, body: { error: { code: "insufficient_cop_balance" } } });
+  expect(await getRentOverview("simon", deps.simulation)).toMatchObject({ payable: true, balanceCOP: 500000, shortfallCOP: 1500000, onTimePayments: { total: 36, onTime: 30 } });
   return certificate;
 }
 
 describe.each(backends)("demo reset with the %s store", (_name, makeStores) => {
+  it("clears both profiles, so María's and Simón's stories can run again", async () => {
+    const deps: ServiceDeps = { ...makeStores(), keys: async () => keys, now: () => NOW };
+    await runMariaFlow(deps);
+    const simonCertificate = await runSimonFlow(deps);
+
+    await resetDemo(deps, DEMO);
+
+    for (const personId of ["maria", "simon"]) expect((await getReserve(personId, deps)).status).toBe(404);
+    expect(await getRentOverview("simon", deps.simulation)).toMatchObject({ payable: true, onTimePayments: { total: 36, onTime: 30 } });
+    expect((await openCertificate({ accessCode: simonCertificate.accessCode }, deps)).status).toBe(404);
+    await runMariaFlow(deps);
+    await runSimonFlow(deps);
+  });
+
   it("lets María create the reserve and pay the rent again", async () => {
     const deps: ServiceDeps = { ...makeStores(), keys: async () => keys, now: () => NOW };
     const certificate = await runMariaFlow(deps);
@@ -60,7 +87,7 @@ describe.each(backends)("demo reset with the %s store", (_name, makeStores) => {
     expect(await resetDemo(deps, DEMO)).toEqual({ status: 200, body: { ok: true } });
 
     expect((await getReserve("maria", deps)).status).toBe(404);
-    expect(await getRentOverview("maria", deps.simulation)).toMatchObject({ payable: true, onTimePayments: { total: 36, onTime: 36 } });
+    expect(await getRentOverview("maria", deps.simulation)).toMatchObject({ payable: true, balanceCOP: RENT, shortfallCOP: 0, onTimePayments: { total: 36, onTime: 36 } });
     expect((await openCertificate({ accessCode: certificate.accessCode }, deps)).status).toBe(404);
     await runMariaFlow(deps);
   });
@@ -85,6 +112,7 @@ describe("demo reset in Redis", () => {
     expect(await redis.get("fianza:sim:reserve:p249")).toBeNull();
     expect(await redis.get("fianza:sim:reserve:maria")).toBeNull();
     expect(await redis.lrange("fianza:sim:payments:maria", 0, -1)).toEqual([]);
+    expect(await redis.get("fianza:sim:spent-cop:maria")).toBeNull();
     expect(await redis.get("other-app:session")).toBe("keep");
     expect(await redis.get("fianza")).toBe("keep");
   });

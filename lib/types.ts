@@ -29,6 +29,26 @@ export interface Metrics {
   level: Level;
 }
 
+/** Why the person has their level (`explainLevel` in lib/rules.ts); thresholds are the rule constants. */
+export interface LevelExplanation {
+  level: Level;
+  /** On-time payments as a whole percentage, rounded down (Simón: 30 of 36 → 83). */
+  onTimePct: number;
+  /** Rents the reserve takes at this level (Simón: 3). */
+  reserveMonths: 1 | 2 | 3;
+  /** What the next level asks for; `null` at `high`. */
+  nextLevel: {
+    level: "medium" | "high";
+    reserveMonths: 1 | 2 | 3;
+    minOnTimePct: number;
+    minMonthsWithIncome: number;
+    /** Only `high` caps the top client's share (strictly below it); `null` for `medium`. */
+    maxTopClientSharePct: number | null;
+    /** Requirements still unmet. */
+    missing: Array<"onTime" | "months" | "topClientShare">;
+  } | null;
+}
+
 export interface CertificateClaims {
   jti: string;
   sub: string;
@@ -49,6 +69,19 @@ export interface Reserve {
   status: "building" | "locked" | "released";
 }
 
+/**
+ * Simulated USD balance split by the reserve's state (lib/balance.ts). Only a view of the demo:
+ * the seed balance does not change. `availableUSD` = total − set aside − locked, never below 0.
+ */
+export interface BalanceBreakdown {
+  totalUSD: number;
+  /** Saved into a `building` reserve: set aside, not locked yet. */
+  setAsideUSD: number;
+  /** Saved into a `locked` reserve: locked as a counter-guarantee in favour of the insurer. */
+  lockedUSD: number;
+  availableUSD: number;
+}
+
 /** Server-side view for María's reserve screen: every amount comes from lib/rules.ts. */
 export interface ReserveOverview {
   /** Current reserve; `null` until the first one is created. */
@@ -56,8 +89,15 @@ export interface ReserveOverview {
   /** Reserve a new `create` would open, sized with the current rent and level. */
   plan: { rentCOP: number; months: 1 | 2 | 3; targetUSD: number };
   balanceUSD: number;
+  /** What the USD balance lacks to reach the target (0 when it is enough). Simón: US$1.500 − US$300 = US$1.200. */
+  shortfallUSD: number;
   /** What is still missing to reach the current reserve's target (0 without one). */
   remainingUSD: number;
+  /**
+   * What the next confirmed contribution sets aside: min(`remainingUSD`, USD balance − saved), never below 0,
+   * and 0 unless the reserve is `building`. Simón: US$300, then 0 with US$300 saved; María: US$500, then 0.
+   */
+  contributableUSD: number;
 }
 
 /** Server-side view for María's rent screen. */
@@ -67,9 +107,13 @@ export interface RentOverview {
   channel: "BRE_B";
   /** Due date of the next installment. */
   dueDate: string;
-  /** False once this month's installment is paid. */
+  /** False once this month's installment is paid. It does not depend on the COP balance. */
   payable: boolean;
   onTimePayments: Metrics["onTimePayments"];
+  /** Simulated COP balance: seed balance minus the simulated rent payments. María: $2.000.000. */
+  balanceCOP: number;
+  /** What the COP balance lacks to pay the payable installment; 0 when it is enough or nothing is payable. Simón: $1.500.000. */
+  shortfallCOP: number;
 }
 
 export interface Bond {
@@ -99,11 +143,13 @@ export interface DemoResetResponse { ok: true }
 export interface ReserveRequest { action: "create" | "contribute" | "lock" | "release"; rentCOP?: number; amountUSD?: number }
 export interface BondRequest { jti: string; rentCOP: number }
 export interface RentPayRequest { personId: string }
-export interface RentPayResponse { transaction: Transaction; metrics: Metrics }
+/** `balanceCOP` is the simulated COP balance after this payment (María: $0). */
+export interface RentPayResponse { transaction: Transaction; metrics: Metrics; balanceCOP: number }
 export interface ChatRequest { jti: string; question: string }
 
 /** Read-only tools the verifier AI can use; all of them read only the signed, in-scope metrics. */
-export type VerifierToolName = "incomeVsRent" | "incomeRange" | "onTimePayments" | "historyMonths" | "level" | "topClientShare";
+export type VerifierToolName =
+  | "incomeVsRent" | "incomeRange" | "onTimePayments" | "historyMonths" | "level" | "topClientShare" | "levelExplanation";
 
 /** One tool behind an answer, for example `{ tool: "incomeVsRent", rule: "2× el canon", source: "dato firmado" }`. */
 export interface ChatTraceItem {

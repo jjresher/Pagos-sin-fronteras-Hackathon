@@ -14,7 +14,8 @@ function signingKeysEnv(): Record<string, string> {
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  use: { baseURL: "http://127.0.0.1:3000", ...devices["Desktop Chrome"] },
+  workers: 1,
+  use: { baseURL: "http://127.0.0.1:3100", ...devices["Desktop Chrome"] },
   // "setup" calls /api/demo/reset once before every other test, so a reused server
   // (local, CI or a deployment with Upstash) always starts from the seed.
   projects: [
@@ -22,10 +23,10 @@ export default defineConfig({
     { name: "e2e", dependencies: ["setup"] },
   ],
   webServer: {
-    command: "npm run dev -- --hostname 127.0.0.1",
-    url: "http://127.0.0.1:3000",
-    reuseExistingServer: !process.env.CI,
+    command: "npm run dev -- --hostname 127.0.0.1 --port 3100",
+    url: "http://127.0.0.1:3100",
+    reuseExistingServer: false,
     timeout: 120_000,
-    env: { DEMO_MODE: "true", ...signingKeysEnv() },
+    env: { NEXT_E2E_BUILD: "true", DEMO_MODE: "true", UPSTASH_REDIS_REST_URL: "", UPSTASH_REDIS_REST_TOKEN: "", GEMINI_API_KEY: "", ...signingKeysEnv() },
   },
 });

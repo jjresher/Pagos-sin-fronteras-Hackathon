@@ -6,7 +6,8 @@ import type { Bond } from "@/lib/types";
 import { postJson } from "@/lib/post-json";
 import { DEMO_REQUESTED_RENT_COP } from "@/lib/rules";
 
-type Stage = "form" | "confirm" | "issued";
+// "pending": the API answered 409 reserve_not_locked. Not a rejection: the bond waits for the reserve.
+type Stage = "form" | "confirm" | "issued" | "pending";
 
 /**
  * Issues the simulated bond for the open certificate. The rent is typed by the insurer;
@@ -28,6 +29,10 @@ export default function BondIssuer({ certificate }: { certificate: { jti: string
     const result = await postJson<Bond>("/api/bonds", { jti: certificate.jti, rentCOP });
     setPending(false);
     if (!result.ok) {
+      if (result.code === "reserve_not_locked") {
+        setStage("pending");
+        return;
+      }
       setError(result.message);
       setStage("form");
       return;
@@ -45,7 +50,33 @@ export default function BondIssuer({ certificate }: { certificate: { jti: string
         <span className="shrink-0 rounded-full bg-[#e2eee5] px-2.5 py-1 text-xs">Simulación</span>
       </div>
 
-      {stage === "issued" && bond ? (
+      {stage === "pending" && (
+        <div data-testid="bond-pending" role="status" className="space-y-3 rounded-2xl border border-[#c9a640] bg-[#fbf6e6] p-4">
+          <p className="inline-flex rounded-full border border-[#c9a640] bg-white px-2.5 py-1 text-xs font-semibold text-[#6b5210]">Pendiente de reserva</p>
+          <p className="font-semibold text-[#6b5210]">Pendiente: falta completar y bloquear la reserva</p>
+          <p className="text-sm leading-6 text-[#4d4320]">
+            La fianza de {holder} no se emitió todavía. Belo no encontró una reserva completa y bloqueada como contragarantía a favor de la afianzadora.
+            El nivel del certificado no impide la fianza; solo falta la reserva.
+          </p>
+          <div>
+            <p className="text-sm font-semibold text-[#4d4320]">Siguiente paso</p>
+            <ol data-testid="bond-next-steps" className="mt-1 list-decimal space-y-1 pl-5 text-sm leading-6 text-[#4d4320]">
+              <li>{holder} completa y bloquea su reserva desde su app.</li>
+              <li>Vuelves a intentarlo con el mismo certificado, mientras siga vigente.</li>
+            </ol>
+          </div>
+          <button
+            type="button"
+            data-testid="bond-retry"
+            onClick={() => setStage("form")}
+            className="min-h-11 w-full rounded-xl border border-[#162a23] px-5 py-3 text-base font-medium hover:bg-[#f2ecd6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#236b4b]"
+          >
+            Volver a intentar
+          </button>
+        </div>
+      )}
+
+      {stage === "pending" ? null : stage === "issued" && bond ? (
         <div data-testid="bond-issued" role="status" className="space-y-3 rounded-2xl border border-[#236b4b] bg-[#eaf4ee] p-4">
           <p className="font-semibold text-[#236b4b]">✓ Fianza emitida para {holder}</p>
           <dl className="space-y-1.5 text-sm">
