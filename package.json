@@ -10,7 +10,8 @@
     "lint": "eslint . && tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "keys": "node scripts/generate-keys.mjs"
+    "keys": "node scripts/generate-keys.mjs",
+    "video:record": "playwright test -c video/recording/playwright.record.config.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

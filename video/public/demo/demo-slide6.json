@@ -1,0 +1,87 @@
+[
+  {
+    "t": 0.1,
+    "id": "maria-share",
+    "caption": "María ve su nivel Alto y elige qué compartir"
+  },
+  {
+    "t": 6.7,
+    "id": "maria-code",
+    "caption": "Autoriza y genera su código de un solo uso"
+  },
+  {
+    "t": 8.7,
+    "id": "insurer-verify",
+    "caption": "La afianzadora ingresa el código y abre el certificado"
+  },
+  {
+    "t": 10.2,
+    "id": "insurer-verified",
+    "caption": "Verificado por Belo · firma válida, con fecha de vencimiento"
+  },
+  {
+    "t": 13.2,
+    "id": "ai-rent",
+    "caption": "Pregúntale a Belo: ¿le alcanza para un canon de $2.000.000?"
+  },
+  {
+    "t": 15.1,
+    "id": "ai-rent-answer",
+    "caption": "Belo responde que sí, con el rango verificado"
+  },
+  {
+    "t": 18.3,
+    "id": "ai-clients",
+    "caption": "¿Cuánto le paga cada cliente? Belo dice que no"
+  },
+  {
+    "t": 22.8,
+    "id": "maria-reserve",
+    "caption": "María arma su reserva y confirma cada paso"
+  },
+  {
+    "t": 30.2,
+    "id": "maria-lock",
+    "caption": "Bloquea la reserva a favor de la afianzadora"
+  },
+  {
+    "t": 31.9,
+    "id": "bond-issue",
+    "caption": "La afianzadora emite la fianza y confirma"
+  },
+  {
+    "t": 33.7,
+    "id": "bond-issued",
+    "caption": "Fianza emitida: 2 % · $40.000 al mes"
+  },
+  {
+    "t": 36.8,
+    "id": "simon-level",
+    "caption": "Simón: nivel Bajo, 30 de 36 pagos a tiempo"
+  },
+  {
+    "t": 40.6,
+    "id": "simon-share",
+    "caption": "Simón también comparte su código"
+  },
+  {
+    "t": 43.8,
+    "id": "simon-verified",
+    "caption": "La afianzadora abre el certificado de Simón"
+  },
+  {
+    "t": 46,
+    "id": "simon-reserve",
+    "caption": "Su reserva es de 3 cánones: aparta sus US$300"
+  },
+  {
+    "t": 49.4,
+    "id": "simon-partial",
+    "caption": "US$300 de US$1.500: faltan US$1.200"
+  },
+  {
+    "t": 51.5,
+    "id": "simon-pending",
+    "caption": "La fianza de Simón queda pendiente, no rechazada"
+  }
+]
