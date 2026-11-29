@@ -50,12 +50,25 @@ export interface ReserveOverview {
   plan: { rentCOP: number; months: 1 | 2 | 3; targetUSD: number };
   balanceUSD: number; remainingUSD: number;
   shortfallUSD: number; // lo que le falta al saldo USD para la meta; 0 si alcanza
+  contributableUSD: number; // próximo aporte: min(remainingUSD, saldo USD − savedUSD), ≥ 0; 0 si no está en `building`
+}
+// Explicación del nivel para «Mi nivel» (explainLevel en lib/rules.ts; umbrales = constantes de lib/rules.ts)
+export interface LevelExplanation {
+  level: Level; onTimePct: number; // % de pagos a tiempo, redondeado hacia abajo (Simón: 83)
+  reserveMonths: 1 | 2 | 3;
+  nextLevel: {
+    level: 'medium' | 'high'; reserveMonths: 1 | 2 | 3;
+    minOnTimePct: number; minMonthsWithIncome: number; maxTopClientSharePct: number | null;
+    missing: Array<'onTime' | 'months' | 'topClientShare'>;
+  } | null; // null en nivel alto
 }
 // Saldo USD simulado según la reserva (lib/balance.ts); no mueve plata ni cambia el seed
 export interface BalanceBreakdown { totalUSD: number; setAsideUSD: number; lockedUSD: number; availableUSD: number; }
 export interface RentOverview {
   amountCOP: number; counterparty: string; channel: 'BRE_B';
   dueDate: string; payable: boolean; onTimePayments: Metrics['onTimePayments'];
+  balanceCOP: number;   // saldo COP simulado: seed − pagos de arriendo simulados
+  shortfallCOP: number; // lo que le falta al saldo COP para la cuota pagable; 0 si alcanza o no hay cuota pendiente
 }
 
 export interface Bond { id: string; certJti: string; rentCOP: number; monthlyFeeCOP: number; monthlyFeePct: number; status: 'issued'; }
@@ -73,7 +86,7 @@ export interface DemoResetResponse { ok: true }
 export interface ReserveRequest { action: 'create' | 'contribute' | 'lock' | 'release'; rentCOP?: number; amountUSD?: number }
 export interface BondRequest { jti: string; rentCOP: number }
 export interface RentPayRequest { personId: string }
-export interface RentPayResponse { transaction: Transaction; metrics: Metrics }
+export interface RentPayResponse { transaction: Transaction; metrics: Metrics; balanceCOP: number } // saldo COP tras el pago
 export interface ChatRequest { jti: string; question: string }
 export type VerifierToolName = 'incomeVsRent' | 'incomeRange' | 'onTimePayments' | 'historyMonths' | 'level' | 'topClientShare' | 'levelExplanation';
 export interface ChatTraceItem { tool: VerifierToolName; rule?: string; source: 'dato firmado' }
@@ -91,7 +104,7 @@ export interface ChatResponse { answer: string; trace?: ChatTraceItem[] }
 | `GET /api/reserves/:personId` | — | `Reserve` |
 | `POST /api/reserves/:personId` | `{ action: 'create' \| 'contribute' \| 'lock' \| 'release', rentCOP?, amountUSD? }` | `Reserve` |
 | `POST /api/bonds` | `{ jti, rentCOP }` | `Bond` |
-| `POST /api/rent/pay` | `{ personId }` | `{ transaction, metrics }` |
+| `POST /api/rent/pay` | `{ personId }` | `{ transaction, metrics, balanceCOP }` |
 | `POST /api/chat` | `{ jti, question }` | `{ answer, trace? }` · `trace` vacío si se negó sin leer datos |
 | `POST /api/demo/reset` | — | `{ ok: true }` · solo con `DEMO_MODE=true` |
 
@@ -113,7 +126,7 @@ Códigos de error de las rutas de certificado:
 | `GET /api/reserves/:personId` | 404 | `person_not_found` · `reserve_not_found` (todavía no hay reserva) |
 | `POST /api/reserves/:personId` | 400 · 404 · 409 | `invalid_action` · `invalid_rent` · `invalid_amount` · `exceeds_target` · `insufficient_balance` · `person_not_found` · `reserve_not_found` · `reserve_exists` · `invalid_transition` · `reserve_incomplete` |
 | `POST /api/bonds` | 400 · 403 · 404 · 409 | `invalid_request` · `invalid_rent` · `rent_mismatch` · `certificate_tampered` · `certificate_revoked` · `certificate_expired` · `level_not_authorized` · `certificate_not_found` · `reserve_not_locked` |
-| `POST /api/rent/pay` | 404 · 409 | `person_not_found` · `rent_already_paid` · `no_rent_history` |
+| `POST /api/rent/pay` | 404 · 409 | `person_not_found` · `rent_already_paid` · `no_rent_history` · `insufficient_cop_balance` (el saldo COP simulado no alcanza para la cuota) |
 | `POST /api/chat` | 400 · 403 · 404 | `invalid_request` (sin `jti`, pregunta vacía o de más de 300 caracteres) · `certificate_tampered` · `certificate_revoked` · `certificate_expired` · `certificate_not_found` |
 | `POST /api/demo/reset` | 404 | `not_found` (`DEMO_MODE` distinto de `true`) |
 | Todas las anteriores | 500 | `missing_signing_keys` (faltan las llaves; solo rutas que firman o verifican) · `internal_error` |
@@ -132,10 +145,10 @@ Códigos de error de las rutas de certificado:
 
 - **Reserva** (`lib/simulation-service.ts`): `create` (con `rentCOP` entero) → `building`; `contribute` suma `amountUSD` sin pasar la meta ni el saldo en USD de la persona; `lock` solo con la meta completa; `release` solo desde `locked`. Se puede crear otra solo después de liberar. Meses y meta salen de `reserveMonths` y `reserveTargetUSD` según el nivel calculado. María: 1 canon = US$500.
 - **Fianza:** exige un certificado válido (firma, sin revocar, sin vencer; que el código ya se haya usado no importa), que `level` esté en el `scope` y una reserva `locked` de la persona con el mismo `rentCOP`. Prima de `monthlyBondFeeCOP` con reserva bloqueada; `monthlyFeePct` es su porcentaje (`monthlyBondFeePct`), para que la interfaz no lo calcule. María: 2 % = $40.000. Una fianza por `jti`: repetir la llamada devuelve la misma (200). Sin reserva bloqueada responde `409 reserve_not_locked`; el portal lo muestra como «Pendiente: falta completar y bloquear la reserva», no como rechazo. No hay regla de rechazo por nivel.
-- **Pago de arriendo:** paga la cuota siguiente a la última del historial, por Bre-B, con fecha `DEMO_AS_OF`, mismo monto e inmobiliaria del último arriendo. Solo se puede pagar la cuota que vence el mes siguiente o antes, así que es una vez por mes; repetir responde 409. El saldo del seed no cambia.
+- **Pago de arriendo:** paga la cuota siguiente a la última del historial, por Bre-B, con fecha `DEMO_AS_OF`, mismo monto e inmobiliaria del último arriendo. Solo se puede pagar la cuota que vence el mes siguiente o antes, así que es una vez por mes; repetir responde 409 `rent_already_paid`. Exige saldo en pesos: el saldo COP simulado es el del seed menos los pagos de arriendo simulados registrados (`copBalanceAfterPayments` en `lib/balance.ts`, en pesos enteros), cada uno descontado una sola vez. Si no alcanza, responde `409 insufficient_cop_balance` («No tienes saldo suficiente en pesos para pagar el arriendo.») sin agregar movimiento ni cambiar métricas; los dólares nunca se convierten solos. `addRentPayment` en `lib/store.ts` revisa la cuota y el saldo y escribe de forma atómica (en memoria, sin `await` entre la revisión y la escritura; en Upstash, `SET NX` por cuota más un contador `INCRBY` de pesos gastados que se devuelve si se pasa), así que pagos simultáneos no descuentan dos veces. La respuesta trae `balanceCOP`, el saldo tras el pago. María: $2.000.000 → $0, con su saldo en dólares y su reserva intactos. Simón: $500.000 para un canon de $2.000.000, le faltan $1.500.000 y no puede pagar. El seed no cambia y `POST /api/demo/reset` restaura el saldo al borrar los pagos.
 - **Historial:** `getHistory` en `lib/data/source.ts` devuelve el seed más los pagos simulados. Métricas, certificados nuevos y `/maria` lo usan, así que un pago se ve en el siguiente certificado (María: pagos a tiempo de 36/36 a 37/37).
 - El estado vive en el mismo almacenamiento que los certificados: memoria o Upstash. Reiniciar el servidor en memoria borra reservas, fianzas y pagos; para repetir la demo sin reiniciar, ver «Reinicio de la demo».
-- **Pantallas de la persona:** `/maria` y `/simon` (con `/huella`, `/nivel`, `/compartir`, `/reserva` y `/arriendo`) comparten las vistas de `app/[persona]/`; identidad, belotag y avatar salen de `app/[persona]/profiles.ts` y cualquier otro segmento da 404. Se generan en el servidor con `getReserveOverview` y `getRentOverview` (`lib/simulation-service.ts`), de solo lectura. Dan la meta de una reserva nueva (canon y nivel actual), el saldo en USD, lo que falta para la meta (`remainingUSD`, el monto que envía «Completar reserva»), lo que le falta al saldo en dólares para cubrir la meta (`shortfallUSD`; Simón: US$1.200, María: 0) y la próxima cuota de arriendo (`payable: false` cuando ya se pagó la del mes). Las mutaciones van por `POST /api/reserves/:personId` y `POST /api/rent/pay`, siempre después de un botón de confirmación.
+- **Pantallas de la persona:** `/maria` y `/simon` (con `/huella`, `/nivel`, `/compartir`, `/reserva` y `/arriendo`) comparten las vistas de `app/[persona]/`; identidad, belotag y avatar salen de `app/[persona]/profiles.ts` y cualquier otro segmento da 404. Se generan en el servidor con `getReserveOverview` y `getRentOverview` (`lib/simulation-service.ts`), de solo lectura. Dan la meta de una reserva nueva (canon y nivel actual), el saldo en USD, lo que falta para la meta (`remainingUSD`), el monto del próximo aporte que envía `start-contribute` (`contributableUSD`: el menor entre lo que falta y el saldo USD no apartado; Simón: US$300 y luego 0, María: US$500 y luego 0; con 0 no se ofrece aportar), lo que le falta al saldo en dólares para cubrir la meta (`shortfallUSD`; Simón: US$1.200, María: 0) y la próxima cuota de arriendo (`payable: false` cuando ya se pagó la del mes; `balanceCOP` y `shortfallCOP` dicen si el saldo en pesos alcanza: sin fondos, «Pagar arriendo» no aparece y la pantalla dice cuánto falta). Las mutaciones van por `POST /api/reserves/:personId` y `POST /api/rent/pay`, siempre después de un botón de confirmación.
 - **Saldo disponible simulado:** `balanceBreakdown(totalUSD, reserve)` en `lib/balance.ts` (función pura, en centavos) y `getBalanceBreakdown(personId)` en `lib/simulation-service.ts` (lee el saldo del seed y la reserva; solo lectura). Sin reserva o liberada, todo el saldo está disponible; en `building`, `savedUSD` queda **apartado** (aún sin bloquear); en `locked`, queda **bloqueado** como contragarantía a favor de la afianzadora. `availableUSD` = total − apartado − bloqueado, nunca menor que US$0. Es solo una vista: no transfiere plata ni cambia el saldo del seed. María con la reserva bloqueada: total US$500, bloqueado US$500, disponible US$0.
 - El canon de la reserva es el del nuevo arriendo de la demo; no es editable para que coincida con la fianza.
 
@@ -161,7 +174,7 @@ Toda respuesta con un dato nombra al titular, para que ninguna cifra se lea como
 
 ## Reinicio de la demo
 
-- `POST /api/demo/reset` (sin cuerpo) borra todo el estado simulado: reservas, fianzas, pagos de arriendo agregados al historial, certificados, códigos y sus marcas de usado y revocado. El seed no cambia, así que María vuelve a 36/36 pagos a tiempo, sin reserva y con el arriendo del mes por pagar. Responde 200 `{ ok: true }`.
+- `POST /api/demo/reset` (sin cuerpo) borra todo el estado simulado: reservas, fianzas, pagos de arriendo agregados al historial, certificados, códigos y sus marcas de usado y revocado. El seed no cambia, así que María vuelve a 36/36 pagos a tiempo, sin reserva, con $2.000.000 en pesos y con el arriendo del mes por pagar. Responde 200 `{ ok: true }`.
 - Solo existe con `DEMO_MODE=true` (exactamente ese texto). Con cualquier otro valor, o sin la variable, responde 404 con el error uniforme `{ error: { code: "not_found", message } }` y no borra nada.
 - Funciona igual en memoria y en Upstash: cada store tiene `reset()` (`lib/store.ts`). En Redis recorre `SCAN` con `fianza:cert:*` y `fianza:sim:*` y borra esas claves con `DEL`; nunca usa `FLUSHALL`, así que otras claves de la misma base quedan intactas.
 - El pie de `/afianzadora` muestra un botón discreto «Reiniciar demo» solo con `DEMO_MODE=true`; pide confirmación antes de llamar a la ruta.

@@ -1,8 +1,8 @@
 // Insurer-side summary of an open certificate. It reads only the signed, in-scope claims:
 // never the person's history, balances or reserve.
 import {
-  HIGH_LEVEL_MAX_TOP_CLIENT_SHARE_PCT, HIGH_LEVEL_MIN_MONTHS_WITH_INCOME, HIGH_LEVEL_MIN_ON_TIME_RATE,
-  MEDIUM_LEVEL_MIN_MONTHS_WITH_INCOME, MEDIUM_LEVEL_MIN_ON_TIME_RATE, onTimeRate,
+  HIGH_LEVEL_MAX_TOP_CLIENT_SHARE_PCT, HIGH_LEVEL_MIN_MONTHS, HIGH_LEVEL_MIN_ON_TIME_PCT, meetsOnTimePct,
+  MEDIUM_LEVEL_MIN_MONTHS, MEDIUM_LEVEL_MIN_ON_TIME_PCT, progressPct,
 } from "./rules";
 import type { CertificateClaims, Level, Metrics } from "./types";
 
@@ -28,26 +28,21 @@ export interface CertificateEvidence {
   contextKeys: Array<keyof Metrics>;
 }
 
-const NEXT_LEVEL_ON_TIME: Readonly<Record<Level, { nextLevel: Exclude<Level, "low">; minRate: number } | null>> = {
-  low: { nextLevel: "medium", minRate: MEDIUM_LEVEL_MIN_ON_TIME_RATE },
-  medium: { nextLevel: "high", minRate: HIGH_LEVEL_MIN_ON_TIME_RATE },
+// Same thresholds and comparison as `determineLevel` in lib/rules.ts.
+const NEXT_LEVEL_ON_TIME: Readonly<Record<Level, OnTimeGap | null>> = {
+  low: { nextLevel: "medium", minPercent: MEDIUM_LEVEL_MIN_ON_TIME_PCT },
+  medium: { nextLevel: "high", minPercent: HIGH_LEVEL_MIN_ON_TIME_PCT },
   high: null,
 };
-
-/** Whole percentage rounded down, in integers so 57 of 100 never reads as 56. */
-function percentDown(onTime: number, total: number): number {
-  return total === 0 ? 0 : Math.floor((onTime * 100) / total);
-}
 
 export function summarizeEvidence(claims: Pick<CertificateClaims, "scope" | "metrics">): CertificateEvidence {
   const authorized = (key: keyof Metrics) => claims.scope.includes(key) && claims.metrics[key] !== undefined;
   const level = authorized("level") ? claims.metrics.level! : null;
   const payments = authorized("onTimePayments") ? claims.metrics.onTimePayments! : null;
-  const rate = payments ? onTimeRate(payments.onTime, payments.total) : null;
-  const onTime = payments && rate !== null ? { onTime: payments.onTime, total: payments.total, percent: percentDown(payments.onTime, payments.total) } : null;
+  const onTime = payments ? { onTime: payments.onTime, total: payments.total, percent: progressPct(payments.onTime, payments.total) } : null;
 
   const next = level ? NEXT_LEVEL_ON_TIME[level] : null;
-  const onTimeGap = next && rate !== null && rate < next.minRate ? { nextLevel: next.nextLevel, minPercent: Math.round(next.minRate * 100) } : null;
+  const onTimeGap = next && payments && !meetsOnTimePct(payments.onTime, payments.total, next.minPercent) ? next : null;
 
   const contextKeys = [...new Set(claims.scope)].filter((key) => key !== "level" && key !== "onTimePayments" && authorized(key));
   return { level, onTime, onTimeGap, contextKeys };
@@ -62,6 +57,10 @@ export type LevelFactor =
   | { metric: "monthsWithIncome"; months: number; minMonths: number; meets: boolean }
   | { metric: "topClientSharePct"; percent: number; maxPercent: number; meets: boolean };
 
+/**
+ * Claims-side counterpart of `explainLevel` (lib/rules.ts), which needs every metric: a
+ * certificate may share only some of them, so this one never assumes the missing ones.
+ */
 export interface SignedLevelExplanation {
   level: Level;
   /** The next level up, or `high` itself for a high level: the thresholds the factors are checked against. */
@@ -72,24 +71,21 @@ export interface SignedLevelExplanation {
   unshared: LevelFactorMetric[];
 }
 
-interface LevelThresholds { minOnTimeRate: number; minMonthsWithIncome: number; maxTopClientSharePct: number | null }
+interface LevelThresholds { minOnTimePct: number; minMonths: number; maxTopClientSharePct: number | null }
 
+// Same thresholds and comparisons as `determineLevel` in lib/rules.ts.
 const THRESHOLDS: Readonly<Record<Exclude<Level, "low">, LevelThresholds>> = {
-  medium: { minOnTimeRate: MEDIUM_LEVEL_MIN_ON_TIME_RATE, minMonthsWithIncome: MEDIUM_LEVEL_MIN_MONTHS_WITH_INCOME, maxTopClientSharePct: null },
-  high: {
-    minOnTimeRate: HIGH_LEVEL_MIN_ON_TIME_RATE,
-    minMonthsWithIncome: HIGH_LEVEL_MIN_MONTHS_WITH_INCOME,
-    maxTopClientSharePct: HIGH_LEVEL_MAX_TOP_CLIENT_SHARE_PCT,
-  },
+  medium: { minOnTimePct: MEDIUM_LEVEL_MIN_ON_TIME_PCT, minMonths: MEDIUM_LEVEL_MIN_MONTHS, maxTopClientSharePct: null },
+  high: { minOnTimePct: HIGH_LEVEL_MIN_ON_TIME_PCT, minMonths: HIGH_LEVEL_MIN_MONTHS, maxTopClientSharePct: HIGH_LEVEL_MAX_TOP_CLIENT_SHARE_PCT },
 };
 
 const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
 const LEVELS: readonly Level[] = ["high", "medium", "low"];
 
 /**
- * Why the signed level is what it is, using only authorized claims and the thresholds of
- * `determineLevel`. Simón: 30 of 36 on time (83 %) against the 85 % of `medium`. Null when the
- * level is not authorized. A metric outside the scope goes to `unshared` and no cause is derived from it.
+ * Why the signed level is what it is, using only authorized claims. Simón: 30 of 36 on time
+ * (83 %) against the 85 % of `medium`. Null when the level is not authorized. A metric outside
+ * the scope goes to `unshared` and no cause is derived from it.
  */
 export function explainSignedLevel(claims: Pick<CertificateClaims, "scope" | "metrics">): SignedLevelExplanation | null {
   const read = <K extends keyof Metrics>(key: K): Metrics[K] | undefined =>
@@ -108,15 +104,15 @@ export function explainSignedLevel(claims: Pick<CertificateClaims, "scope" | "me
       metric: "onTimePayments",
       onTime: payments.onTime,
       total: payments.total,
-      percent: percentDown(payments.onTime, payments.total),
-      minPercent: Math.round(rules.minOnTimeRate * 100),
-      meets: onTimeRate(payments.onTime, payments.total) >= rules.minOnTimeRate,
+      percent: progressPct(payments.onTime, payments.total),
+      minPercent: rules.minOnTimePct,
+      meets: meetsOnTimePct(payments.onTime, payments.total, rules.minOnTimePct),
     });
   } else unshared.push("onTimePayments");
 
   const months = read("monthsWithIncome");
   if (isCount(months)) {
-    factors.push({ metric: "monthsWithIncome", months, minMonths: rules.minMonthsWithIncome, meets: months >= rules.minMonthsWithIncome });
+    factors.push({ metric: "monthsWithIncome", months, minMonths: rules.minMonths, meets: months >= rules.minMonths });
   } else unshared.push("monthsWithIncome");
 
   if (rules.maxTopClientSharePct !== null) {

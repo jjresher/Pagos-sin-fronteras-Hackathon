@@ -33,7 +33,7 @@ export default function RentFlow({ overview, personId }: { overview: RentOvervie
       return;
     }
     if (result.status === 409) {
-      // Already paid elsewhere: close the panel and show the current state.
+      // Already paid elsewhere, or the COP balance changed: close the panel and show the current state.
       setConfirming(false);
       setNotice(result.message);
       startRefresh(() => router.refresh());
@@ -56,12 +56,16 @@ export default function RentFlow({ overview, personId }: { overview: RentOvervie
           <SummaryRow label="Fecha del pago" value={formatDate(transaction.date)} />
           {transaction.dueDate && <SummaryRow label="Cuota que vence" value={formatDate(transaction.dueDate)} />}
           <SummaryRow label="Pagos a tiempo" value={onTimeLabel(metrics.onTimePayments)} testId="rent-on-time" />
+          <SummaryRow label="Tu saldo en pesos" value={formatCOP(paid.balanceCOP)} testId="rent-balance-cop" />
         </dl>
         <p className="text-sm leading-6 text-[#d5ddd8]">Tu historial suma un mes más. El próximo certificado que compartas ya lo incluye.</p>
         <ActionLink href={`/${personId}/huella`} dark variant="secondary">Volver a Mi Huella</ActionLink>
       </SurfaceCard>
     );
   }
+
+  const lacksPesos = overview.payable && overview.shortfallCOP > 0;
+  const canPay = overview.payable && !lacksPesos;
 
   return (
     <>
@@ -77,7 +81,13 @@ export default function RentFlow({ overview, personId }: { overview: RentOvervie
           <SummaryRow label="Medio" value="Bre-B" />
           <SummaryRow label={overview.payable ? "Vence" : "Próxima cuota vence"} value={formatDate(overview.dueDate)} />
           <SummaryRow label="Pagos a tiempo" value={onTimeLabel(overview.onTimePayments)} testId="rent-on-time" />
+          <SummaryRow label="Tu saldo en pesos" value={formatCOP(overview.balanceCOP)} testId="rent-balance-cop" />
         </dl>
+        {lacksPesos && (
+          <p data-testid="rent-shortfall" className="text-sm leading-6 text-[#d5ddd8]">
+            Tu saldo en pesos no alcanza para esta cuota: te faltan <strong>{formatCOP(overview.shortfallCOP)}</strong>. Tus dólares no se cambian solos a pesos.
+          </p>
+        )}
         {notice && <ErrorNotice>{notice}</ErrorNotice>}
         {refreshing && <p role="status" className="text-sm text-[#b8c2bc]">Actualizando tu arriendo…</p>}
       </SurfaceCard>
@@ -98,10 +108,10 @@ export default function RentFlow({ overview, personId }: { overview: RentOvervie
         </ConfirmPanel>
       )}
 
-      {!confirming && overview.payable && (
+      {!confirming && canPay && (
         <ActionButton testId="start-rent" dark disabled={pending || refreshing} onClick={() => { setNotice(null); setConfirming(true); }}>Pagar arriendo</ActionButton>
       )}
-      {!overview.payable && <ActionLink href={`/${personId}/huella`} dark variant="secondary">Volver a Mi Huella</ActionLink>}
+      {!canPay && <ActionLink href={`/${personId}/huella`} dark variant="secondary">Volver a Mi Huella</ActionLink>}
     </>
   );
 }

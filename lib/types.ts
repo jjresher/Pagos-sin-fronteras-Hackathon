@@ -29,6 +29,26 @@ export interface Metrics {
   level: Level;
 }
 
+/** Why the person has their level (`explainLevel` in lib/rules.ts); thresholds are the rule constants. */
+export interface LevelExplanation {
+  level: Level;
+  /** On-time payments as a whole percentage, rounded down (Simón: 30 of 36 → 83). */
+  onTimePct: number;
+  /** Rents the reserve takes at this level (Simón: 3). */
+  reserveMonths: 1 | 2 | 3;
+  /** What the next level asks for; `null` at `high`. */
+  nextLevel: {
+    level: "medium" | "high";
+    reserveMonths: 1 | 2 | 3;
+    minOnTimePct: number;
+    minMonthsWithIncome: number;
+    /** Only `high` caps the top client's share (strictly below it); `null` for `medium`. */
+    maxTopClientSharePct: number | null;
+    /** Requirements still unmet. */
+    missing: Array<"onTime" | "months" | "topClientShare">;
+  } | null;
+}
+
 export interface CertificateClaims {
   jti: string;
   sub: string;
@@ -73,6 +93,11 @@ export interface ReserveOverview {
   shortfallUSD: number;
   /** What is still missing to reach the current reserve's target (0 without one). */
   remainingUSD: number;
+  /**
+   * What the next confirmed contribution sets aside: min(`remainingUSD`, USD balance − saved), never below 0,
+   * and 0 unless the reserve is `building`. Simón: US$300, then 0 with US$300 saved; María: US$500, then 0.
+   */
+  contributableUSD: number;
 }
 
 /** Server-side view for María's rent screen. */
@@ -82,9 +107,13 @@ export interface RentOverview {
   channel: "BRE_B";
   /** Due date of the next installment. */
   dueDate: string;
-  /** False once this month's installment is paid. */
+  /** False once this month's installment is paid. It does not depend on the COP balance. */
   payable: boolean;
   onTimePayments: Metrics["onTimePayments"];
+  /** Simulated COP balance: seed balance minus the simulated rent payments. María: $2.000.000. */
+  balanceCOP: number;
+  /** What the COP balance lacks to pay the payable installment; 0 when it is enough or nothing is payable. Simón: $1.500.000. */
+  shortfallCOP: number;
 }
 
 export interface Bond {
@@ -114,7 +143,8 @@ export interface DemoResetResponse { ok: true }
 export interface ReserveRequest { action: "create" | "contribute" | "lock" | "release"; rentCOP?: number; amountUSD?: number }
 export interface BondRequest { jti: string; rentCOP: number }
 export interface RentPayRequest { personId: string }
-export interface RentPayResponse { transaction: Transaction; metrics: Metrics }
+/** `balanceCOP` is the simulated COP balance after this payment (María: $0). */
+export interface RentPayResponse { transaction: Transaction; metrics: Metrics; balanceCOP: number }
 export interface ChatRequest { jti: string; question: string }
 
 /** Read-only tools the verifier AI can use; all of them read only the signed, in-scope metrics. */
