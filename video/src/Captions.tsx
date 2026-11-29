@@ -10,7 +10,8 @@ export interface Caption {
   speaker?: string;
 }
 
-const MAX_WORDS = 14;
+// Short enough to stay on one line at 34 px.
+const MAX_WORDS = 10;
 
 /** Splits narration into short captions at punctuation, timed by word count over `seconds`. */
 export function narrationCaptions(narration: string, seconds: number, speaker?: string): Caption[] {
@@ -19,7 +20,7 @@ export function narrationCaptions(narration: string, seconds: number, speaker?: 
   for (const token of tokens) {
     const current = chunks.at(-1)!;
     current.push(token);
-    const breaksHere = /[.:;!?]$/.test(token) || (/,$/.test(token) && current.length >= 7);
+    const breaksHere = /[.:;!?]$/.test(token) || (/,$/.test(token) && current.length >= 5);
     if (breaksHere || current.length >= MAX_WORDS) chunks.push([]);
   }
   const filled = chunks.filter((c) => c.length > 0);

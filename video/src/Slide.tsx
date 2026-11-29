@@ -51,9 +51,18 @@ function revealTimes(slide: SlideData, section: ScriptSection): number[] {
   // before a cued card that contains it.
   const rest = elements.map((_, i) => i).filter((i) => !Number.isFinite(times[i]));
   rest.sort((a, b) => Math.round(elements[a].y / 40) - Math.round(elements[b].y / 40) || elements[a].x - elements[b].x);
+  const cued = times.map((t) => Number.isFinite(t));
+  const midY = (e: SlideElement) => e.y + e.h / 2;
   rest.forEach((i, rank) => {
-    const cuedHolders = containersOf(elements[i]).map((c) => times[elements.indexOf(c)]).filter(Number.isFinite);
-    times[i] = cuedHolders.length > 0 ? Math.max(...cuedHolders) : Math.min(0.2 + rank * 0.12, 2.6);
+    const e = elements[i];
+    const cuedHolders = containersOf(e).map((c) => times[elements.indexOf(c)]).filter(Number.isFinite);
+    // A connector (an arrow between cards) waits for the next cued card on its row.
+    const nextOnRow = elements
+      .map((o, j) => ({ o, j }))
+      .filter(({ o, j }) => cued[j] && o.x > e.x + e.w - 1 && o.x - (e.x + e.w) < 160 && Math.abs(midY(o) - midY(e)) < 120)
+      .map(({ j }) => times[j]);
+    const base = Math.min(0.2 + rank * 0.12, 2.6);
+    times[i] = cuedHolders.length > 0 ? Math.max(...cuedHolders) : e.w < 120 && nextOnRow.length > 0 ? Math.min(...nextOnRow) : base;
   });
   return times;
 }
