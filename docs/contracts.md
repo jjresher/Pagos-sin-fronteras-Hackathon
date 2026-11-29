@@ -51,6 +51,8 @@ export interface ReserveOverview {
   balanceUSD: number; remainingUSD: number;
   shortfallUSD: number; // lo que le falta al saldo USD para la meta; 0 si alcanza
 }
+// Saldo USD simulado según la reserva (lib/balance.ts); no mueve plata ni cambia el seed
+export interface BalanceBreakdown { totalUSD: number; setAsideUSD: number; lockedUSD: number; availableUSD: number; }
 export interface RentOverview {
   amountCOP: number; counterparty: string; channel: 'BRE_B';
   dueDate: string; payable: boolean; onTimePayments: Metrics['onTimePayments'];
@@ -134,6 +136,7 @@ Códigos de error de las rutas de certificado:
 - **Historial:** `getHistory` en `lib/data/source.ts` devuelve el seed más los pagos simulados. Métricas, certificados nuevos y `/maria` lo usan, así que un pago se ve en el siguiente certificado (María: pagos a tiempo de 36/36 a 37/37).
 - El estado vive en el mismo almacenamiento que los certificados: memoria o Upstash. Reiniciar el servidor en memoria borra reservas, fianzas y pagos; para repetir la demo sin reiniciar, ver «Reinicio de la demo».
 - **Pantallas de la persona:** `/maria` y `/simon` (con `/huella`, `/nivel`, `/compartir`, `/reserva` y `/arriendo`) comparten las vistas de `app/[persona]/`; identidad, belotag y avatar salen de `app/[persona]/profiles.ts` y cualquier otro segmento da 404. Se generan en el servidor con `getReserveOverview` y `getRentOverview` (`lib/simulation-service.ts`), de solo lectura. Dan la meta de una reserva nueva (canon y nivel actual), el saldo en USD, lo que falta para la meta (`remainingUSD`, el monto que envía «Completar reserva»), lo que le falta al saldo en dólares para cubrir la meta (`shortfallUSD`; Simón: US$1.200, María: 0) y la próxima cuota de arriendo (`payable: false` cuando ya se pagó la del mes). Las mutaciones van por `POST /api/reserves/:personId` y `POST /api/rent/pay`, siempre después de un botón de confirmación.
+- **Saldo disponible simulado:** `balanceBreakdown(totalUSD, reserve)` en `lib/balance.ts` (función pura, en centavos) y `getBalanceBreakdown(personId)` en `lib/simulation-service.ts` (lee el saldo del seed y la reserva; solo lectura). Sin reserva o liberada, todo el saldo está disponible; en `building`, `savedUSD` queda **apartado** (aún sin bloquear); en `locked`, queda **bloqueado** como contragarantía a favor de la afianzadora. `availableUSD` = total − apartado − bloqueado, nunca menor que US$0. Es solo una vista: no transfiere plata ni cambia el saldo del seed. María con la reserva bloqueada: total US$500, bloqueado US$500, disponible US$0.
 - El canon de la reserva es el del nuevo arriendo de la demo; no es editable para que coincida con la fianza.
 
 Las operaciones del mock no cambian estado.

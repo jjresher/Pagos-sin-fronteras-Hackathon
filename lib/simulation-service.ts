@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { CERTIFICATE_ERRORS, loadVerifiedClaims } from "./certificate-service";
 import { getBalances, getHistory, getPerson } from "./data/source";
+import { balanceBreakdown } from "./balance";
 import { calculateMetrics } from "./metrics";
 import { DEMO_AS_OF, monthlyBondFeeCOP, monthlyBondFeePct, reserveMonths, reserveTargetUSD } from "./rules";
 import { getSimulationStore, type SimulationStore } from "./store";
 import { fail, isDemoMode, readBody, type ServiceDeps, type ServiceResult } from "./service";
 import type {
-  ApiError, Bond, DemoResetResponse, Metrics, RentOverview, RentPayResponse, Reserve, ReserveOverview, ReserveRequest, Transaction,
+  ApiError, BalanceBreakdown, Bond, DemoResetResponse, Metrics, RentOverview, RentPayResponse, Reserve, ReserveOverview, ReserveRequest, Transaction,
 } from "./types";
 
 const PERSON_NOT_FOUND = fail(404, "person_not_found", "No existe esta persona simulada.");
@@ -193,6 +194,12 @@ export async function getRentOverview(personId: string, simulation: SimulationSt
     payable: next.payable,
     onTimePayments: calculateMetrics(history, DEMO_AS_OF).onTimePayments,
   };
+}
+
+/** The home balance card: the seed USD balance split by the current reserve. Read-only. */
+export async function getBalanceBreakdown(personId: string, simulation: SimulationStore = getSimulationStore()): Promise<BalanceBreakdown | ApiError> {
+  if (!getPerson(personId)) return PERSON_NOT_FOUND.body;
+  return balanceBreakdown(getBalances(personId)?.USD ?? 0, await simulation.getReserve(personId));
 }
 
 /**
