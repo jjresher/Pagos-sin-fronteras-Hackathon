@@ -4,8 +4,16 @@ import { cueSeconds, CUES } from "./cues";
 import { deck, elementText, type ScriptSection, type ShapeElement, type Slide as SlideData, type SlideElement } from "./data";
 
 const FONT = "Arial, Helvetica, sans-serif";
+// Text boxes may stick out a few pixels from the card they sit on.
+const TOLERANCE_PX = 12;
+// Wider shapes are slide backgrounds, not cards.
+const FULL_WIDTH_PX = 1880;
 const contains = (outer: SlideElement, inner: SlideElement) =>
-  outer !== inner && inner.x >= outer.x - 1 && inner.y >= outer.y - 1 && inner.x + inner.w <= outer.x + outer.w + 1 && inner.y + inner.h <= outer.y + outer.h + 1;
+  outer !== inner &&
+  inner.x >= outer.x - TOLERANCE_PX &&
+  inner.y >= outer.y - TOLERANCE_PX &&
+  inner.x + inner.w <= outer.x + outer.w + TOLERANCE_PX &&
+  inner.y + inner.h <= outer.y + outer.h + TOLERANCE_PX;
 const isContainer = (e: SlideElement): e is ShapeElement => e.type === "shape" && (e.fill !== null || e.line !== null) && e.w * e.h > 6000;
 
 /** A cue fires a little before its word, so the eye lands on it as it is said. */
@@ -17,18 +25,23 @@ const MIN_ON_SCREEN_SECONDS = 3;
 function revealTimes(slide: SlideData, section: ScriptSection): number[] {
   const { elements } = slide;
   const times = elements.map(() => Number.POSITIVE_INFINITY);
-  const containersOf = (e: SlideElement) => elements.filter((c) => isContainer(c) && c.w < 1700 && contains(c, e));
+  const containersOf = (e: SlideElement) => elements.filter((c) => isContainer(c) && c.w < FULL_WIDTH_PX && contains(c, e));
   // The card that holds an element: its smallest container.
   const cardOf = (e: SlideElement) => containersOf(e).sort((a, b) => a.w * a.h - b.w * b.h)[0] ?? null;
   const latest = section.end - section.start - MIN_ON_SCREEN_SECONDS;
 
   for (const cue of CUES[slide.index] ?? []) {
     const said = cueSeconds(section, cue.word);
-    const target = elements.find((e) => elementText(e).includes(cue.text));
+    const target = elements.find((e) => (cue.exact ? elementText(e).trim() === cue.text : elementText(e).includes(cue.text)));
     if (said === null || !target) continue;
     const at = Math.max(0, Math.min(said - CUE_LEAD_SECONDS, latest));
-    // The whole card appears with its cue: the card and everything inside it.
-    const card = cardOf(target) ?? target;
+    // The whole card appears with its cue: the card under the text's center, and everything inside it.
+    const cx = target.x + target.w / 2;
+    const cy = target.y + target.h / 2;
+    const under = elements
+      .filter((c) => c !== target && isContainer(c) && c.w < FULL_WIDTH_PX && cx >= c.x && cx <= c.x + c.w && cy >= c.y && cy <= c.y + c.h)
+      .sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    const card = cardOf(target) ?? under ?? target;
     elements.forEach((e, i) => {
       if (e === card || contains(card, e)) times[i] = Math.min(times[i], at);
     });

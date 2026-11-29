@@ -6,6 +6,8 @@ import type { ScriptSection } from "./data";
 export interface Cue {
   text: string;
   word: string;
+  /** Match the element's whole text instead of a substring (for short texts such as "0"). */
+  exact?: boolean;
 }
 
 export const CUES: Readonly<Record<number, Cue[]>> = {
@@ -40,10 +42,19 @@ export const CUES: Readonly<Record<number, Cue[]>> = {
     { text: "Resiste la manipulación", word: "manipularla" },
   ],
   7: [
+    // Each figure (a circle) and its label below it appear together.
+    { text: "0", word: "codeudor", exact: true },
     { text: "codeudores", word: "codeudor" },
+    { text: "Su historial en Belo hace el trabajo", word: "codeudor" },
+    { text: "2 %", word: "2", exact: true },
     { text: "fianza mensual", word: "2" },
+    { text: "$40.000 sobre un canon", word: "2" },
+    { text: "US$500", word: "reserva", exact: true },
     { text: "de reserva", word: "reserva" },
+    { text: "Un canon, en su cuenta", word: "reserva" },
+    { text: "36/36", word: "suya", exact: true },
     { text: "pagos a tiempo", word: "suya" },
+    { text: "Y cada pago nuevo suma", word: "suya" },
     { text: "¿Y Simón?", word: "Simón" },
   ],
   8: [
@@ -52,7 +63,8 @@ export const CUES: Readonly<Record<number, Cue[]>> = {
     { text: "Con la ley en mente", word: "integrarse" },
     { text: "Siguiente paso", word: "Siguiente" },
   ],
-  9: [{ text: "Ahora también te abre la puerta", word: "puerta" }],
+  // Both lines of the closing quote are one text box: it appears with its first words.
+  9: [{ text: "Tu plata ya cruza fronteras.", word: "cruza" }],
 };
 
 const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
