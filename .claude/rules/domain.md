@@ -31,5 +31,5 @@ paths:
 - El seed usa semilla fija: mismas personas y mismos números en cada corrida. Personas en `docs/idea.md`.
 
 ## Pruebas obligatorias
-- Métricas y nivel de las 3 personas del seed.
+- Métricas y nivel de las personas del seed (María y Simón).
 - Certificado válido, alterado, vencido, revocado y con código ya usado.

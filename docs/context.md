@@ -86,8 +86,7 @@ Especificación del seed (semilla fija; ventana de 18 meses que termina en novie
 | Persona | Perfil | historyMonths | monthsWithIncome | onTime | topClientSharePct | Rango de ingreso (COP) | Canon | Nivel |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `maria` | 3 clientes en EE. UU. (A todos los meses, B desde el mes 4, C proyectos esporádicos); ACH y link de cobro; convierte a COP mensual; compra automática US$25/semana | 18 | 18 | 36/36 | ≈ 50 % | [8.000.000, 10.500.000] | 2.000.000 | `high` |
-| `andres` | Ingresos variables; un cliente aporta ~80 %; 2 meses sin ingreso; 2 pagos tarde | 18 | 16 | 34/36 | ≈ 80 % | [4.000.000, 8.000.000] | 1.500.000 | `medium` |
-| `laura` | Llegó hace 4 meses; un empleador remoto | 4 | 4 | 8/8 | 100 % | [5.500.000, 6.500.000] | 1.800.000 | `low` |
+| `simon` | Simón Mejía, freelance en Bogotá; 2 clientes (60 % / 40 %) por ACH y link de cobro; 6 pagos tarde (4 arriendos, 2 servicios); saldo US$300, menor que su meta de reserva de 3 cánones (US$1.500) | 18 | 18 | 30/36 | ≈ 60 % | [5.000.000, 6.500.000] | 2.000.000 | `low` |
 
 Pagos con `dueDate`: arriendo (vence el día 5) y servicios (vencen el día 15), cada mes. Canales: `ACH`, `PAYMENT_LINK` (ingresos en USD), `CONVERSION` (USD→COP), `BRE_B` (arriendo y servicios), `AUTO_BUY` (ahorro en USD), `BELOTAG` ocasional.
 

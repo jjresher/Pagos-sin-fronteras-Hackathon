@@ -9,8 +9,7 @@ import type {
 // Contract fixtures only. They do not sign certificates or change balances.
 const mockMetrics: Record<string, Metrics> = {
   maria: { monthlyIncomeRangeCOP: [8000000, 10500000], monthsWithIncome: 18, historyMonths: 18, onTimePayments: { total: 36, onTime: 36 }, minMonthlyBalanceAvgCOP: 2000000, topClientSharePct: 50, topClientTenureMonths: 18, level: "high" },
-  andres: { monthlyIncomeRangeCOP: [4000000, 8000000], monthsWithIncome: 16, historyMonths: 18, onTimePayments: { total: 36, onTime: 34 }, minMonthlyBalanceAvgCOP: 300000, topClientSharePct: 80, topClientTenureMonths: 18, level: "medium" },
-  laura: { monthlyIncomeRangeCOP: [5500000, 6500000], monthsWithIncome: 4, historyMonths: 4, onTimePayments: { total: 8, onTime: 8 }, minMonthlyBalanceAvgCOP: 100000, topClientSharePct: 100, topClientTenureMonths: 4, level: "low" },
+  simon: { monthlyIncomeRangeCOP: [5000000, 6500000], monthsWithIncome: 18, historyMonths: 18, onTimePayments: { total: 36, onTime: 30 }, minMonthlyBalanceAvgCOP: 500000, topClientSharePct: 60, topClientTenureMonths: 18, level: "low" },
 };
 
 const mockReserve: Reserve = { personId: "maria", rentCOP: 2000000, months: 1, targetUSD: 500, savedUSD: 0, status: "building" };

@@ -57,14 +57,13 @@ async function lockMariaReserve(deps: ServiceDeps): Promise<void> {
 }
 
 describe("reserve", () => {
-  it("sizes the reserve by level: María 1 canon = US$500, Andrés 2, Laura 3", async () => {
+  it("sizes the reserve by level: María 1 canon = US$500, Simón 3 = US$1.500", async () => {
     const deps = makeDeps();
     expect(await reserveAction(deps, "create", { rentCOP: RENT })).toEqual({
       status: 201,
       body: { personId: "maria", rentCOP: RENT, months: 1, targetUSD: 500, savedUSD: 0, status: "building" },
     });
-    expect((await reserveAction(deps, "create", { rentCOP: RENT }, "andres")).body).toMatchObject({ months: 2, targetUSD: 1000 });
-    expect((await reserveAction(deps, "create", { rentCOP: RENT }, "laura")).body).toMatchObject({ months: 3, targetUSD: 1500 });
+    expect((await reserveAction(deps, "create", { rentCOP: RENT }, "simon")).body).toMatchObject({ months: 3, targetUSD: 1500 });
     expect((await getReserve("maria", deps)).body).toMatchObject({ targetUSD: 500, status: "building" });
   });
 
@@ -103,10 +102,11 @@ describe("reserve", () => {
     expect(await reserveAction(deps, "contribute", { amountUSD: 50.01 })).toMatchObject({ status: 400, body: { error: { code: "exceeds_target" } } });
     expect((await getReserve("maria", deps)).body).toMatchObject({ savedUSD: 450 });
 
-    // Andrés needs US$1.000 but only has US$100 in his simulated balance.
-    await reserveAction(deps, "create", { rentCOP: RENT }, "andres");
-    expect((await reserveAction(deps, "contribute", { amountUSD: 100 }, "andres")).status).toBe(200);
-    expect(await reserveAction(deps, "contribute", { amountUSD: 1 }, "andres")).toMatchObject({ status: 400, body: { error: { code: "insufficient_balance" } } });
+    // Simón needs US$1.500 but only has US$300: he can start the reserve, not complete or lock it.
+    await reserveAction(deps, "create", { rentCOP: RENT }, "simon");
+    expect((await reserveAction(deps, "contribute", { amountUSD: 300 }, "simon")).status).toBe(200);
+    expect(await reserveAction(deps, "contribute", { amountUSD: 1 }, "simon")).toMatchObject({ status: 400, body: { error: { code: "insufficient_balance" } } });
+    expect(await reserveAction(deps, "lock", {}, "simon")).toMatchObject({ status: 409, body: { error: { code: "reserve_incomplete" } } });
   });
 
   it("adds cents exactly", async () => {
@@ -254,9 +254,9 @@ describe("rent payment", () => {
 
   it("keeps each person's history separate and validates the input", async () => {
     const deps = makeDeps();
-    const andresBefore = await getPersonMetrics("andres", deps.simulation);
+    const simonBefore = await getPersonMetrics("simon", deps.simulation);
     await payRent({ personId: "maria" }, deps);
-    expect(await getPersonMetrics("andres", deps.simulation)).toEqual(andresBefore);
+    expect(await getPersonMetrics("simon", deps.simulation)).toEqual(simonBefore);
     expect(await payRent({ personId: "nadie" }, deps)).toMatchObject({ status: 404 });
     expect(await payRent(null, deps)).toMatchObject({ status: 404 });
   });
@@ -279,10 +279,11 @@ describe("María's screen overviews", () => {
     expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { status: "locked" }, remainingUSD: 0 });
   });
 
-  it("sizes the plan by level for the other profiles", async () => {
+  it("sizes Simón's plan by his low level, above his USD balance", async () => {
     const deps = makeDeps();
-    expect(await getReserveOverview("andres", deps.simulation)).toMatchObject({ plan: { rentCOP: 1500000, months: 2, targetUSD: 750 }, balanceUSD: 100 });
-    expect(await getReserveOverview("laura", deps.simulation)).toMatchObject({ plan: { rentCOP: 1800000, months: 3, targetUSD: 1350 }, balanceUSD: 50 });
+    expect(await getReserveOverview("simon", deps.simulation)).toEqual({
+      reserve: null, plan: { rentCOP: RENT, months: 3, targetUSD: 1500 }, balanceUSD: 300, remainingUSD: 0,
+    });
   });
 
   it("shows the next rent installment and switches to up to date after paying", async () => {
