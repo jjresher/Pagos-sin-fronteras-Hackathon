@@ -74,6 +74,20 @@ export function SummaryRow({ label, value, testId }: { label: string; value: Rea
   );
 }
 
+/**
+ * Progress bar for a percentage computed in lib (`progressPct`). The label carries the same
+ * figures as text, so the bar is never the only cue; `markerPct` draws a threshold line.
+ */
+export function ProgressBar({ pct, label, markerPct, testId }: { pct: number; label: string; markerPct?: number; testId?: string }) {
+  return (
+    <div data-testid={testId} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
+      className="relative h-3 w-full overflow-hidden rounded-full bg-[#3a3a3a]">
+      <div className="h-full rounded-full bg-[#2df5ae]" style={{ width: `${pct}%` }} />
+      {markerPct !== undefined && <div aria-hidden className="absolute inset-y-0 w-0.5 bg-[#f3dfa2]" style={{ left: `${markerPct}%` }} />}
+    </div>
+  );
+}
+
 export function ErrorNotice({ children }: { children: ReactNode }) {
   return <p role="alert" data-testid="operation-error" className="rounded-xl bg-[#3d1a1a] px-4 py-3 text-sm text-[#f8a59c]">{children}</p>;
 }

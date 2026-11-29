@@ -29,6 +29,26 @@ export interface Metrics {
   level: Level;
 }
 
+/** Why the person has their level (`explainLevel` in lib/rules.ts); thresholds are the rule constants. */
+export interface LevelExplanation {
+  level: Level;
+  /** On-time payments as a whole percentage, rounded down (Simón: 30 of 36 → 83). */
+  onTimePct: number;
+  /** Rents the reserve takes at this level (Simón: 3). */
+  reserveMonths: 1 | 2 | 3;
+  /** What the next level asks for; `null` at `high`. */
+  nextLevel: {
+    level: "medium" | "high";
+    reserveMonths: 1 | 2 | 3;
+    minOnTimePct: number;
+    minMonthsWithIncome: number;
+    /** Only `high` caps the top client's share (strictly below it); `null` for `medium`. */
+    maxTopClientSharePct: number | null;
+    /** Requirements still unmet. */
+    missing: Array<"onTime" | "months" | "topClientShare">;
+  } | null;
+}
+
 export interface CertificateClaims {
   jti: string;
   sub: string;
@@ -73,6 +93,11 @@ export interface ReserveOverview {
   shortfallUSD: number;
   /** What is still missing to reach the current reserve's target (0 without one). */
   remainingUSD: number;
+  /**
+   * What the next confirmed contribution sets aside: min(`remainingUSD`, USD balance − saved), never below 0,
+   * and 0 unless the reserve is `building`. Simón: US$300, then 0 with US$300 saved; María: US$500, then 0.
+   */
+  contributableUSD: number;
 }
 
 /** Server-side view for María's rent screen. */
