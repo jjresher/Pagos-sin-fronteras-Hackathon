@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 
 // These flows change the simulated state of the server (memory or Upstash). The "setup"
 // project calls /api/demo/reset first, so they always start from the seed.
@@ -17,11 +17,37 @@ async function cancelKeepsState(page: Page, request: APIRequestContext, startId:
   expect(await reserveState(request)).toBe(expected);
 }
 
+/** Home balance card: what the big number says and which breakdown rows exist. */
+async function expectHomeCard(page: Page, expected: { available: string; setAside?: string; locked?: string; total?: string }) {
+  await page.goto("/maria");
+  const card = page.getByTestId("balance-card");
+  await expect(card.getByTestId("balance-available")).toHaveText(expected.available);
+  for (const [id, value] of [["balance-set-aside", expected.setAside], ["balance-locked", expected.locked], ["balance-total", expected.total]] as const) {
+    if (value) await expect(card.getByTestId(id)).toHaveText(value);
+    else await expect(card.getByTestId(id)).toHaveCount(0);
+  }
+  await expect(card.getByTestId("balance-view-reserve")).toHaveCount(expected.setAside || expected.locked ? 1 : 0);
+}
+
+async function screenshotLockedCard(page: Page, testInfo: TestInfo, width: number) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto("/maria");
+  await expect(page.getByTestId("balance-locked")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  const card = page.getByTestId("balance-card");
+  const nav = await page.getByRole("navigation", { name: "Navegación inferior" }).boundingBox();
+  const box = await card.boundingBox();
+  expect(box!.y + box!.height).toBeLessThan(nav!.y);
+  const path = testInfo.outputPath(`saldo-bloqueado-${width}.png`);
+  await page.screenshot({ path, fullPage: false });
+  await testInfo.attach(`saldo-bloqueado-${width}`, { path, contentType: "image/png" });
+}
+
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
 });
 
-test("María creates, completes and locks her reserve, confirming each step", async ({ page, request }) => {
+test("María creates, completes and locks her reserve, confirming each step", async ({ page, request }, testInfo) => {
   await page.goto("/maria");
   await expect(page.getByTestId("home-reserve-rent")).toHaveText("Canon del nuevo arriendo: $2.000.000");
   await expect(page.getByTestId("home-reserve-status")).toHaveText("Meta: US$500.");
@@ -33,6 +59,8 @@ test("María creates, completes and locks her reserve, confirming each step", as
   await expect(page.getByText("contragarantía a favor de la afianzadora").first()).toBeVisible();
 
   // Create: cancelling sends nothing; confirming creates it empty.
+  await expectHomeCard(page, { available: "US$500" });
+  await page.goto("/maria/reserva");
   await cancelKeepsState(page, request, "start-reserve", "none");
   await page.getByTestId("start-reserve").click();
   await expect(page.getByTestId("confirm-panel")).toContainText("US$500");
@@ -41,6 +69,9 @@ test("María creates, completes and locks her reserve, confirming each step", as
   await confirm.click();
   await expect(page.getByTestId("reserve-status")).toHaveText("En construcción");
   await expect(page.getByTestId("reserve-saved")).toHaveText("US$0");
+  // Nothing saved yet: the whole balance is still available.
+  await expectHomeCard(page, { available: "US$500" });
+  await page.goto("/maria/reserva");
 
   // Complete with the missing amount.
   await cancelKeepsState(page, request, "start-contribute", "building");
@@ -48,6 +79,10 @@ test("María creates, completes and locks her reserve, confirming each step", as
   await page.getByTestId("confirm-contribute").click();
   await expect(page.getByTestId("reserve-status")).toHaveText("Completa, sin bloquear");
   await expect(page.getByTestId("reserve-saved")).toHaveText("US$500");
+  // Complete but not locked: set aside, not locked.
+  await expectHomeCard(page, { available: "US$0", setAside: "US$500", total: "US$500" });
+  await expect(page.getByTestId("balance-card")).toContainText("apartados para tu reserva · aún sin bloquear");
+  await page.goto("/maria/reserva");
 
   // Lock in favour of the insurer.
   await cancelKeepsState(page, request, "start-lock", "building");
@@ -59,6 +94,23 @@ test("María creates, completes and locks her reserve, confirming each step", as
 
   await page.goto("/maria");
   await expect(page.getByTestId("home-reserve-status")).toHaveText("US$500 bloqueados a favor de la afianzadora.");
+
+  // Home card: US$0 available, US$500 locked, total US$500. Reading it moves nothing.
+  await expectHomeCard(page, { available: "US$0", locked: "US$500", total: "US$500" });
+  const card = page.getByTestId("balance-card");
+  await expect(card).toContainText("bloqueados para tu reserva");
+  await card.getByTestId("balance-toggle").click();
+  for (const id of ["balance-available", "balance-locked", "balance-total"]) await expect(card.getByTestId(id)).toHaveText("US$••••");
+  await expect(card).not.toContainText("US$500");
+  await card.getByTestId("balance-toggle").click();
+  await expect(card.getByTestId("balance-locked")).toHaveText("US$500");
+  expect(await reserveState(request)).toBe("locked");
+  await card.getByTestId("balance-view-reserve").click();
+  await expect(page).toHaveURL(/\/maria\/reserva$/);
+  await expect(page.getByTestId("reserve-status")).toHaveText("Bloqueada a favor de la afianzadora");
+
+  await screenshotLockedCard(page, testInfo, 390);
+  await screenshotLockedCard(page, testInfo, 1280);
 });
 
 // Runs after the lock above (tests in a file run in order), so María's reserve is locked.
