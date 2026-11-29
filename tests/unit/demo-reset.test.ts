@@ -50,7 +50,34 @@ async function runMariaFlow(deps: ServiceDeps): Promise<CertificateCreateRespons
   return certificate;
 }
 
+/** Simón's flow: share, start the reserve, put in his whole USD balance, fail to complete it, pay the rent. */
+async function runSimonFlow(deps: ServiceDeps): Promise<CertificateCreateResponse> {
+  const certificate = (await createCertificate({ personId: "simon", scope: ["level", "onTimePayments"] }, deps)).body as CertificateCreateResponse;
+  expect((await updateReserve("simon", { action: "create", rentCOP: RENT }, deps)).status).toBe(201);
+  expect((await updateReserve("simon", { action: "contribute", amountUSD: 300 }, deps)).status).toBe(200);
+  expect(await updateReserve("simon", { action: "contribute", amountUSD: 1200 }, deps)).toMatchObject({ status: 400, body: { error: { code: "insufficient_balance" } } });
+  expect(await updateReserve("simon", { action: "lock" }, deps)).toMatchObject({ status: 409, body: { error: { code: "reserve_incomplete" } } });
+  expect(await issueBond({ jti: certificate.jti, rentCOP: RENT }, deps)).toMatchObject({ status: 409, body: { error: { code: "reserve_not_locked" } } });
+  const paid = await payRent({ personId: "simon" }, deps);
+  expect(paid.body).toMatchObject({ metrics: { onTimePayments: { total: 37, onTime: 31 } } });
+  return certificate;
+}
+
 describe.each(backends)("demo reset with the %s store", (_name, makeStores) => {
+  it("clears both profiles, so María's and Simón's stories can run again", async () => {
+    const deps: ServiceDeps = { ...makeStores(), keys: async () => keys, now: () => NOW };
+    await runMariaFlow(deps);
+    const simonCertificate = await runSimonFlow(deps);
+
+    await resetDemo(deps, DEMO);
+
+    for (const personId of ["maria", "simon"]) expect((await getReserve(personId, deps)).status).toBe(404);
+    expect(await getRentOverview("simon", deps.simulation)).toMatchObject({ payable: true, onTimePayments: { total: 36, onTime: 30 } });
+    expect((await openCertificate({ accessCode: simonCertificate.accessCode }, deps)).status).toBe(404);
+    await runMariaFlow(deps);
+    await runSimonFlow(deps);
+  });
+
   it("lets María create the reserve and pay the rent again", async () => {
     const deps: ServiceDeps = { ...makeStores(), keys: async () => keys, now: () => NOW };
     const certificate = await runMariaFlow(deps);

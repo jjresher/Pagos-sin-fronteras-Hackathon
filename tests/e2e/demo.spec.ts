@@ -32,9 +32,56 @@ async function share(maria: Page) {
   return (await maria.getByTestId("display-access-code").innerText()).trim();
 }
 
-test("the eight-step demo completes twice on one server with real APIs", async ({ browser }) => {
-  test.setTimeout(120_000);
+/** Script steps 9–12: Simón's history is observed, and his bond waits for a locked reserve. */
+async function simonComparison(simon: Page, insurer: Page) {
+  await simon.goto("/");
+  await simon.getByTestId("entry-simon").click();
+  await expect(simon.getByTestId("display-level")).toHaveText("Bajo");
+  await simon.goto("/simon/nivel");
+  await expect(simon.getByTestId("level-on-time")).toHaveText("30 de 36");
+  await expect(simon.getByTestId("level-late-note")).toBeVisible();
+
+  await simon.goto("/simon/compartir");
+  await simon.getByTestId("btn-continue-scope").click();
+  await expect(simon.getByTestId("generate-code")).toBeDisabled();
+  await simon.getByTestId("share-consent").check();
+  await simon.getByTestId("generate-code").click();
+  const code = (await simon.getByTestId("display-access-code").innerText()).trim();
+
+  await insurer.goto("/afianzadora");
+  await insurer.getByTestId("access-code").fill(code);
+  await insurer.getByTestId("open-certificate").click();
+  const certificate = insurer.getByTestId("certificate-valid");
+  await expect(certificate).toContainText("Verificado por Belo · firma válida");
+  await expect(certificate).toContainText("Nivel: Bajo");
+  await expect(certificate).toContainText("Pagos a tiempo: 30 de 36");
+  await expect(insurer.getByTestId("application-title")).toHaveText("Solicitud de Simón");
+  await expect(insurer.locator("main")).not.toContainText("María");
+
+  // A reset leaves Simón without a reserve, so each run starts from the seed.
+  await simon.goto("/simon/reserva");
+  await expect(simon.getByTestId("reserve-status")).toHaveText("Sin reserva");
+  await expect(simon.getByTestId("reserve-shortfall")).toContainText("te faltan US$1.200");
+  await simon.getByTestId("start-reserve").click();
+  await simon.getByTestId("confirm-reserve").click();
+  await expect(simon.getByTestId("reserve-status")).toHaveText("En construcción");
+  await simon.getByTestId("start-contribute").click();
+  await simon.getByTestId("confirm-contribute").click();
+  await expect(simon.getByTestId("confirm-panel").getByTestId("operation-error")).toHaveText("No tienes saldo suficiente en dólares.");
+  await simon.getByTestId("cancel-operation").click();
+  await expect(simon.getByTestId("start-lock")).toHaveCount(0);
+
+  await insurer.getByTestId("issue-bond").click();
+  await insurer.getByTestId("confirm-bond").click();
+  await expect(insurer.getByTestId("bond-pending")).toContainText("Pendiente: falta completar y bloquear la reserva");
+  await expect(insurer.getByTestId("bond-issued")).toHaveCount(0);
+  for (const definitive of ["rechaz", "denegad", "no aprob"]) await expect(insurer.locator("main")).not.toContainText(definitive);
+}
+
+test("María's eight-step demo and Simón's comparison complete twice on one server with real APIs", async ({ browser }) => {
+  test.setTimeout(180_000);
   const maria = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const simon = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const insurer = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   try {
     for (let run = 1; run <= 2; run++) {
@@ -85,11 +132,13 @@ test("the eight-step demo completes twice on one server with real APIs", async (
         await insurer.getByTestId("open-certificate").click();
         await expect(insurer.getByTestId("certificate-valid")).toContainText("37");
       });
+      await test.step(`Simón comparison ${run}`, () => simonComparison(simon, insurer));
     }
     // Leave the shared test server at its seed for the remaining suites.
     await resetDemo(insurer);
   } finally {
     await maria.close();
+    await simon.close();
     await insurer.close();
   }
 });

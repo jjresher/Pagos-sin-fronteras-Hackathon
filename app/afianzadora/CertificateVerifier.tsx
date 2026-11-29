@@ -10,8 +10,8 @@ const formatCOP = (value: number) => `$${new Intl.NumberFormat("es-CO").format(v
 
 const ERROR_MESSAGES: Record<string, string> = {
   tampered: "Certificado inválido. Los datos pueden haber sido alterados.",
-  expired: "Este certificado venció. Pide a María que genere uno nuevo.",
-  revoked: "María revocó el acceso a este certificado.",
+  expired: "Este certificado venció. Pide a la persona titular que genere uno nuevo.",
+  revoked: "La persona titular revocó el acceso a este certificado.",
   used: "Este código ya fue usado. Solo puede abrirse una vez.",
 };
 
@@ -107,9 +107,11 @@ export default function CertificateVerifier({ onVerified }: { onVerified?: (clai
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold">Solicitud de María</h2>
+        <h2 data-testid="application-title" className="text-2xl font-semibold">
+          {state === "valid" && result?.claims ? `Solicitud de ${result.claims.name}` : "Solicitud de arriendo sin codeudor"}
+        </h2>
         <p className="mt-2 max-w-2xl leading-7 text-[#42574c]">
-          Diseñadora freelance en Medellín, sin codeudor. El certificado permitirá revisar solo las métricas que ella autorice.
+          Pide a la persona su código de acceso. El certificado muestra solo las métricas que autorizó, verificadas por Belo; nunca sus movimientos.
         </p>
       </div>
 
@@ -122,7 +124,7 @@ export default function CertificateVerifier({ onVerified }: { onVerified?: (clai
           data-testid="access-code"
           inputMode="text"
           autoComplete="off"
-          placeholder="Escribe el código de María"
+          placeholder="Escribe el código de 6 caracteres"
           value={accessCode}
           onChange={(e) => setAccessCode(e.target.value)}
           disabled={state === "loading"}
