@@ -34,6 +34,5 @@ Toda operación con plata muestra su panel de confirmación antes de enviarse. S
 
 ## Puntos para revisar antes del render final
 
-- La diapositiva 8 del PPTX dice «113 pruebas unitarias»; hoy son 192 (`npm test`). El video respeta el PPTX; si el equipo lo actualiza, basta volver a correr `npm run render`.
-- La diapositiva 9 enlaza un despliegue de vista previa (`…-76ecn7wii-yy-3a35.vercel.app/maria`), no la URL de producción `pagos-sin-fronteras-hackathon.vercel.app`. Confirmar cuál debe quedar.
+- Resuelto el 2026-11-28: la diapositiva 8 del PPTX dice «212 pruebas unitarias» (lo que da hoy `npm test`) y la 9 enlaza la URL de producción `pagos-sin-fronteras-hackathon.vercel.app`, que el jurado puede abrir sin sesión de Vercel (antes enlazaba un despliegue de vista previa protegido). Si el conteo de pruebas cambia, se corrige en el PPTX y se vuelve a correr `npm run render`.
 - Sin audio: si el equipo graba la narración, se agrega como pista con los mismos tiempos.

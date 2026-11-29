@@ -5062,7 +5062,7 @@
                 "indentPx": 30,
                 "runs": [
                   {
-                    "text": "113 pruebas unitarias y el recorrido completo probado en navegador",
+                    "text": "212 pruebas unitarias y el recorrido completo probado en navegador",
                     "sizePx": 28,
                     "bold": false,
                     "italic": false,
@@ -5856,7 +5856,7 @@
                     "color": "#00FFB2"
                   },
                   {
-                    "text": "pagos-sin-fronteras-hackathon-76ecn7wii-yy-3a35.vercel.app/maria",
+                    "text": "pagos-sin-fronteras-hackathon.vercel.app",
                     "sizePx": 28,
                     "bold": false,
                     "italic": false,
