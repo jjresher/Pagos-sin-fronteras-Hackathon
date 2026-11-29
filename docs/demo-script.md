@@ -18,7 +18,7 @@ El recorrido de Playwright (`tests/e2e/demo.spec.ts`) sigue exactamente estos pa
 Simón muestra que la misma regla da otro resultado con otros datos. El historial se observa y se comparte; lo que decide si hoy se emite la fianza es la reserva bloqueada.
 
 9. **Simón (`/simon`, desde «Entrar como Simón» en `/`):** su Huella muestra nivel bajo y 30 de 36 pagos a tiempo: 6 pagos con fecha límite llegaron tarde. Es historial observado, no una sanción.
-10. **Simón:** autoriza y genera su código. **Afianzadora:** lo abre → «Solicitud de Simón», verificado por Belo, nivel bajo y 30 de 36, solo con lo que él autorizó.
+10. **Simón:** autoriza y genera su código. **Afianzadora:** lo abre → «Solicitud de Simón», verificado por Belo, nivel bajo y 30 de 36, solo con lo que él autorizó. En «Pregúntale a Belo», «¿Qué explica su nivel?» → «Simón tiene nivel bajo: hizo a tiempo 30 de 36 pagos con fecha límite (83 %), y el nivel medio pide al menos el 85 %.» (desde la caché, con las métricas firmadas y los umbrales de `lib/rules.ts`).
 11. **Simón (`/simon/reserva`):** por su nivel, la reserva es de 3 cánones (US$1.500) y tiene US$300. La pantalla avisa que le faltan US$1.200. Crea la reserva; al intentar completarla, Belo responde «No tienes saldo suficiente en dólares.» y no puede bloquearla.
 12. **Afianzadora:** intenta emitir → «Pendiente: falta completar y bloquear la reserva». No se emite la fianza y no se rechaza la solicitud: cuando Simón complete y bloquee su reserva como contragarantía a favor de la afianzadora, se puede volver a intentar con el mismo certificado.
 

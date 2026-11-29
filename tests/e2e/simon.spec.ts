@@ -85,6 +85,13 @@ test("the insurer sees Simón's authorized data and his bond stays pending witho
   await expect(insurer.getByTestId("evidence-context")).toContainText("Historial: 18 meses");
   await expect(insurer.getByTestId("evidence-context")).toContainText("Ingresos: $5.000.000 – $6.500.000 / mes");
 
+  // «Pregúntale a Belo» explains the level with the same signed claims, from the demo cache.
+  await insurer.getByTestId("suggested-level").click();
+  await expect(insurer.getByTestId("chat-answer").last()).toHaveText(
+    "Simón tiene nivel bajo: hizo a tiempo 30 de 36 pagos con fecha límite (83 %), y el nivel medio pide al menos el 85 %.",
+  );
+  await expect(insurer.getByTestId("chat-trace").last()).toHaveText("Usó: explicación del nivel · regla 85 % a tiempo · dato firmado");
+
   // Simón can never lock his reserve with his balance, so the API answers 409 reserve_not_locked.
   await insurer.getByTestId("issue-bond").click();
   await insurer.getByTestId("confirm-bond").click();
@@ -129,6 +136,12 @@ test("a certificate without on-time payments shows no proportion and derives no 
   for (const forbidden of ["Pagos a tiempo", "30 de 36", "83 %", "85 %", "Saldo", "Concentración"]) {
     await expect(certificate).not.toContainText(forbidden);
   }
+
+  // The chat does not derive the missing on-time payments either.
+  await insurer.getByTestId("suggested-level").click();
+  const answer = insurer.getByTestId("chat-answer").last();
+  await expect(answer).toHaveText("Simón tiene nivel bajo. Este certificado no incluye los datos que explican el nivel de Simón.");
+  await expect(answer).not.toContainText(/\d/);
 });
 
 test("Simón can start his reserve but his balance cannot complete or lock it", async ({ page, request }) => {

@@ -63,6 +63,8 @@ const INCOME_WORDS = /\b(ingreso|ingresos|gana|ganancia|recibe|sueldo|salario|in
 const ON_TIME_WORDS = /\b(a tiempo|puntual|al dia|atras|mora|cumplid|on time)/;
 const HISTORY_WORDS = /\b(historial|antiguedad|cuanto tiempo|hace cuanto|desde cuando|meses (en|con) belo|history)/;
 const LEVEL_WORDS = /\b(nivel|riesgo|perfil|level)\b/;
+// "¿Qué explica su nivel?", "¿Por qué tiene nivel bajo?": the reason, not only the level.
+const EXPLAIN_WORDS = /\b(explica|explicas|explicacion|por que|porque|motivo|razon|causa|debido a|se debe|que influye|de que depende|why|explain)/;
 const CONCENTRATION_WORDS = /\b(concentrad|concentracion|depende (mucho |demasiado |solo |solamente )?de (un|una|su|sus|algun|pocos|un solo|un unico) client|dependencia de (un|su|sus|pocos) client|cliente principal|principal cliente)/;
 
 /** Asks how much of the income depends on one client (the signed `topClientSharePct`). */
@@ -82,7 +84,7 @@ export function planQuestion(question: string): QuestionPlan {
   else if (INCOME_WORDS.test(text) && !asksConcentration) calls.push({ tool: "incomeRange", args: {} });
   if (ON_TIME_WORDS.test(text)) calls.push({ tool: "onTimePayments", args: {} });
   if (HISTORY_WORDS.test(text)) calls.push({ tool: "historyMonths", args: {} });
-  if (LEVEL_WORDS.test(text)) calls.push({ tool: "level", args: {} });
+  if (LEVEL_WORDS.test(text)) calls.push({ tool: EXPLAIN_WORDS.test(text) ? "levelExplanation" : "level", args: {} });
   if (asksConcentration) calls.push({ tool: "topClientShare", args: {} });
 
   return { calls, needsRent: asksCoverage && rentCOP === null };

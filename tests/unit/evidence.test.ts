@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calculateMetrics } from "../../lib/metrics";
 import { getTransactions } from "../../lib/data/source";
 import { pickMetrics } from "../../lib/certificate";
-import { summarizeEvidence } from "../../lib/evidence";
+import { explainSignedLevel, summarizeEvidence } from "../../lib/evidence";
 import { DEMO_AS_OF, determineLevel, MEDIUM_LEVEL_MIN_ON_TIME_RATE } from "../../lib/rules";
 import type { Metrics } from "../../lib/types";
 
@@ -66,5 +66,43 @@ describe("certificate evidence summary", () => {
     expect(determineLevel(6, 31, 36, 90)).toBe("medium");
     expect(determineLevel(6, 30, 36, 90)).toBe("low");
     expect(determineLevel(5, 36, 36, 10)).toBe("low");
+  });
+});
+
+describe("signed level explanation", () => {
+  it("explains Simón's level with the authorized on-time payments against the medium threshold", () => {
+    expect(explainSignedLevel(claimsFor("simon", DEFAULT_SCOPE))).toEqual({
+      level: "low",
+      comparedLevel: "medium",
+      factors: [{ metric: "onTimePayments", onTime: 30, total: 36, percent: 83, minPercent: 85, meets: false }],
+      unshared: ["monthsWithIncome"],
+    });
+  });
+
+  it("compares a high level with its own thresholds, including the main client when shared", () => {
+    const explanation = explainSignedLevel(claimsFor("maria", [...DEFAULT_SCOPE, "topClientSharePct", "monthsWithIncome"]));
+    expect(explanation?.comparedLevel).toBe("high");
+    expect(explanation?.factors).toEqual([
+      { metric: "onTimePayments", onTime: 36, total: 36, percent: 100, minPercent: 95, meets: true },
+      { metric: "monthsWithIncome", months: 18, minMonths: 12, meets: true },
+      { metric: "topClientSharePct", percent: 50, maxPercent: 70, meets: true },
+    ]);
+    expect(explanation?.unshared).toEqual([]);
+  });
+
+  it("is null without an authorized level, and never reads metrics outside the scope", () => {
+    expect(explainSignedLevel(claimsFor("simon", ["onTimePayments"]))).toBeNull();
+    expect(explainSignedLevel({ scope: ["level"], metrics: { level: "low", onTimePayments: { onTime: 30, total: 36 } } })).toEqual({
+      level: "low", comparedLevel: "medium", factors: [], unshared: ["onTimePayments", "monthsWithIncome"],
+    });
+  });
+
+  it("rounds down in integers and agrees with determineLevel at the threshold", () => {
+    const at = (onTime: number, total: number) =>
+      explainSignedLevel({ scope: ["level", "onTimePayments"], metrics: { level: "low", onTimePayments: { onTime, total } } })?.factors[0];
+    expect(at(57, 100)).toMatchObject({ percent: 57, meets: false });
+    expect(at(11, 13)).toMatchObject({ percent: 84, meets: false });
+    expect(at(85, 100)).toMatchObject({ percent: 85, meets: true });
+    expect(summarizeEvidence({ scope: ["onTimePayments"], metrics: { onTimePayments: { onTime: 57, total: 100 } } }).onTime?.percent).toBe(57);
   });
 });

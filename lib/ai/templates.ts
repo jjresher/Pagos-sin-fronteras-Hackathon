@@ -3,7 +3,7 @@
 import demoCache from "./demo-cache.json";
 import { holderName, refusalAnswer } from "./guard";
 import { normalizeQuestion, parseRentCOP, planQuestion } from "./intent";
-import { runTool, type IncomeVsRentResult, type ToolCallRecord } from "./tools";
+import { runTool, type IncomeVsRentResult, type LevelExplanationResult, type ToolCallRecord } from "./tools";
 import { formatCOP } from "../format";
 import type { CertificateClaims, Level } from "../types";
 
@@ -11,8 +11,8 @@ export interface BuiltAnswer { answer: string; records: ToolCallRecord[] }
 
 interface CacheEntry {
   id: string;
+  /** Exact questions of the script and their listed variants; anything else goes to the model. */
   questions: string[];
-  keywords: string[][];
   tools: string[];
   answers: Partial<Record<string, string>>;
 }
@@ -41,6 +41,36 @@ function rentValues(result: IncomeVsRentResult): Record<string, string> {
   };
 }
 
+function levelFactorClause(factor: LevelExplanationResult["factors"][number], result: LevelExplanationResult): string {
+  const compared = LEVEL_LABELS[result.comparedLevel];
+  // A high level already meets every threshold; a lower one either meets or misses the next level's.
+  const asks = (requirement: string) =>
+    result.level !== "high" && factor.meets ? `, lo que cumple lo que pide el nivel ${compared} (${requirement})` : `, y el nivel ${compared} pide ${requirement}`;
+  switch (factor.metric) {
+    case "onTimePayments":
+      return `hizo a tiempo ${factor.onTime} de ${factor.total} pagos con fecha límite (${factor.percent} %)${asks(`al menos el ${factor.minPercent} %`)}`;
+    case "monthsWithIncome":
+      return `tuvo ingresos en ${factor.months} meses${asks(`al menos ${factor.minMonths}`)}`;
+    case "topClientSharePct":
+      return `su cliente principal aporta el ${factor.percent} % de su ingreso${asks(`menos del ${factor.maxPercent} %`)}`;
+  }
+}
+
+/**
+ * The signed level and the authorized factors against their thresholds. Without a factor that
+ * misses, it says the rest is not shared instead of naming a cause.
+ */
+function levelExplanationSentence(result: LevelExplanationResult, name: string): string {
+  const clauses = result.factors.map((factor) => levelFactorClause(factor, result));
+  const head = `${name} tiene nivel ${LEVEL_LABELS[result.level]}`;
+  if (clauses.length === 0) return `${head}. Este certificado no incluye los datos que explican el nivel de ${name}.`;
+  const sentence = `${head}: ${clauses.join("; ")}.`;
+  const explained = result.level === "high" || result.factors.some((factor) => !factor.meets);
+  return explained || result.unshared.length === 0
+    ? sentence
+    : `${sentence} El certificado de ${name} no incluye los demás datos que definen el nivel, así que no puedo atribuirlo a otra causa.`;
+}
+
 /** One sentence per tool. Every sentence with data names the holder, so it is never read as someone else's. */
 function sentenceFor(record: ToolCallRecord, name: string): string {
   const { result } = record;
@@ -56,6 +86,7 @@ function sentenceFor(record: ToolCallRecord, name: string): string {
   }
   if ("onTime" in result) return `${name} hizo a tiempo ${result.onTime} de ${result.total} pagos con fecha límite.`;
   if ("months" in result) return `${name} tiene ${result.months} meses de historial en Belo.`;
+  if ("factors" in result) return levelExplanationSentence(result, name);
   if ("topClientSharePct" in result) return `El cliente principal de ${name} aporta el ${result.topClientSharePct} % de su ingreso verificado.`;
   return `${name} tiene nivel ${LEVEL_LABELS[result.level]}.`;
 }
@@ -98,15 +129,19 @@ export function templateAnswer(question: string, claims: CertificateClaims): Bui
 function findCacheEntry(question: string): CacheEntry | undefined {
   const text = normalizeQuestion(question).replace(/[¿?¡!]/g, "").trim();
   return CACHE_ENTRIES.find((entry) =>
-    entry.questions.some((cached) => normalizeQuestion(cached).replace(/[¿?¡!]/g, "").trim() === text)
-    || entry.keywords.every((group) => group.some((keyword) => text.includes(keyword))));
+    entry.questions.some((cached) => normalizeQuestion(cached).replace(/[¿?¡!]/g, "").trim() === text));
 }
 
-/** Demo cache: curated phrasing for the script questions, filled with tool output. */
+/** Demo cache: curated phrasing for the exact script questions, filled with tool output. No keyword matching. */
 export function cachedAnswer(question: string, claims: CertificateClaims): BuiltAnswer | null {
   const entry = findCacheEntry(question);
   if (!entry) return null;
   const holder = holderName(claims);
+
+  if (entry.tools.includes("levelExplanation")) {
+    const record = runTool(claims, "levelExplanation");
+    return { answer: templateFromRecords(claims, [record]), records: [record] };
+  }
 
   if (!entry.tools.includes("incomeVsRent")) {
     const answer = fillTemplate(entry.answers.refused ?? "", { holder });
