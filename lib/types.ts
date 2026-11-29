@@ -82,9 +82,13 @@ export interface RentOverview {
   channel: "BRE_B";
   /** Due date of the next installment. */
   dueDate: string;
-  /** False once this month's installment is paid. */
+  /** False once this month's installment is paid. It does not depend on the COP balance. */
   payable: boolean;
   onTimePayments: Metrics["onTimePayments"];
+  /** Simulated COP balance: seed balance minus the simulated rent payments. María: $2.000.000. */
+  balanceCOP: number;
+  /** What the COP balance lacks to pay the payable installment; 0 when it is enough or nothing is payable. Simón: $1.500.000. */
+  shortfallCOP: number;
 }
 
 export interface Bond {
@@ -114,7 +118,8 @@ export interface DemoResetResponse { ok: true }
 export interface ReserveRequest { action: "create" | "contribute" | "lock" | "release"; rentCOP?: number; amountUSD?: number }
 export interface BondRequest { jti: string; rentCOP: number }
 export interface RentPayRequest { personId: string }
-export interface RentPayResponse { transaction: Transaction; metrics: Metrics }
+/** `balanceCOP` is the simulated COP balance after this payment (María: $0). */
+export interface RentPayResponse { transaction: Transaction; metrics: Metrics; balanceCOP: number }
 export interface ChatRequest { jti: string; question: string }
 
 /** Read-only tools the verifier AI can use; all of them read only the signed, in-scope metrics. */

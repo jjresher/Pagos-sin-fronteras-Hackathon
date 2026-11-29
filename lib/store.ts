@@ -1,4 +1,5 @@
 import { Redis } from "@upstash/redis";
+import { copSpent } from "./balance";
 import type { Bond, Reserve, Transaction } from "./types";
 
 /**
@@ -148,14 +149,20 @@ export class UpstashCertificateStore implements CertificateStore {
   }
 }
 
+export type RentPaymentResult = "added" | "already_paid" | "insufficient_funds";
+
 /** Simulated money state: reserves, issued bonds and rent payments added to the history. */
 export interface SimulationStore {
   getReserve(personId: string): Promise<Reserve | null>;
   saveReserve(reserve: Reserve): Promise<void>;
   /** Stores the bond only if its certificate has none yet; otherwise returns the existing one. */
   issueBond(bond: Bond): Promise<{ bond: Bond; created: boolean }>;
-  /** Records a rent payment once per person and due date. Returns false if it was already paid. */
-  addRentPayment(transaction: Transaction & { dueDate: string }): Promise<boolean>;
+  /**
+   * Records a rent payment once per person and due date, only if the person's simulated
+   * COP payments (this one included) stay within `limitCOP`, the seed COP balance. The
+   * check and the write are atomic, so concurrent payments never discount twice.
+   */
+  addRentPayment(transaction: Transaction & { dueDate: string }, limitCOP: number): Promise<RentPaymentResult>;
   listPayments(personId: string): Promise<Transaction[]>;
   /** Deletes every reserve, bond and simulated payment. Demo only. */
   reset(): Promise<void>;
@@ -182,11 +189,13 @@ export class MemorySimulationStore implements SimulationStore {
     return { bond: { ...bond }, created: true };
   }
 
-  async addRentPayment(transaction: Transaction & { dueDate: string }): Promise<boolean> {
+  // No await between the checks and the write, so concurrent calls cannot interleave.
+  async addRentPayment(transaction: Transaction & { dueDate: string }, limitCOP: number): Promise<RentPaymentResult> {
     const list = this.payments.get(transaction.personId) ?? [];
-    if (list.some((item) => item.category === "rent" && item.dueDate === transaction.dueDate)) return false;
+    if (list.some((item) => item.category === "rent" && item.dueDate === transaction.dueDate)) return "already_paid";
+    if (copSpent(list) + copSpent([transaction]) > limitCOP) return "insufficient_funds";
     this.payments.set(transaction.personId, [...list, { ...transaction }]);
-    return true;
+    return "added";
   }
 
   async listPayments(personId: string): Promise<Transaction[]> {
@@ -221,11 +230,22 @@ export class UpstashSimulationStore implements SimulationStore {
     return existing ? { bond: existing, created: false } : { bond, created: true };
   }
 
-  async addRentPayment(transaction: Transaction & { dueDate: string }): Promise<boolean> {
-    const won = await this.redis.set(`${SIM_PREFIX}:rent:${transaction.personId}:${transaction.dueDate}`, 1, { nx: true });
-    if (won === null) return false;
+  // SET NX keeps one payment per due date; INCRBY on a spent counter is atomic across
+  // instances, so two payments can never spend the same pesos. A payment that would go
+  // over the limit gives its pesos and its due date back.
+  async addRentPayment(transaction: Transaction & { dueDate: string }, limitCOP: number): Promise<RentPaymentResult> {
+    const rentKey = `${SIM_PREFIX}:rent:${transaction.personId}:${transaction.dueDate}`;
+    const won = await this.redis.set(rentKey, 1, { nx: true });
+    if (won === null) return "already_paid";
+    const amount = copSpent([transaction]);
+    const spentKey = `${SIM_PREFIX}:spent-cop:${transaction.personId}`;
+    if ((await this.redis.incrby(spentKey, amount)) > limitCOP) {
+      await this.redis.decrby(spentKey, amount);
+      await this.redis.del(rentKey);
+      return "insufficient_funds";
+    }
     await this.redis.rpush(`${SIM_PREFIX}:payments:${transaction.personId}`, transaction);
-    return true;
+    return "added";
   }
 
   async listPayments(personId: string): Promise<Transaction[]> {

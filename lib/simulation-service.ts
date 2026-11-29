@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { CERTIFICATE_ERRORS, loadVerifiedClaims } from "./certificate-service";
 import { getBalances, getHistory, getPerson } from "./data/source";
-import { balanceBreakdown } from "./balance";
+import { balanceBreakdown, copBalanceAfterPayments, copShortfall } from "./balance";
 import { calculateMetrics } from "./metrics";
 import { DEMO_AS_OF, monthlyBondFeeCOP, monthlyBondFeePct, reserveMonths, reserveTargetUSD } from "./rules";
 import { getSimulationStore, type SimulationStore } from "./store";
@@ -153,7 +153,8 @@ function nextRentInstallment(history: Transaction[]): { lastRent: RentTransactio
 
 /**
  * Pays the next rent installment by Bre-B, dated on the demo's "today". Only the
- * installment due next month or earlier can be paid, so it is once per month.
+ * installment due next month or earlier can be paid, so it is once per month. It needs
+ * enough simulated COP balance: USD is never converted automatically.
  */
 export async function payRent(input: unknown, deps: ServiceDeps): Promise<ServiceResult<RentPayResponse>> {
   const personId = readBody(input).personId;
@@ -176,8 +177,30 @@ export async function payRent(input: unknown, deps: ServiceDeps): Promise<Servic
     category: "rent",
     dueDate,
   };
-  if (!(await deps.simulation.addRentPayment(transaction))) return fail(409, "rent_already_paid", "Ya pagaste el arriendo de este mes.");
-  return { status: 201, body: { transaction, metrics: await currentMetrics(personId, deps.simulation) } };
+  if (copShortfall(await currentBalanceCOP(personId, deps.simulation), transaction.amount) > 0) return INSUFFICIENT_COP;
+  // The store re-checks both rules atomically, so concurrent payments cannot discount twice.
+  const added = await deps.simulation.addRentPayment(transaction, seedBalanceCOP(personId));
+  if (added === "already_paid") return fail(409, "rent_already_paid", "Ya pagaste el arriendo de este mes.");
+  if (added === "insufficient_funds") return INSUFFICIENT_COP;
+  return {
+    status: 201,
+    body: {
+      transaction,
+      metrics: await currentMetrics(personId, deps.simulation),
+      balanceCOP: await currentBalanceCOP(personId, deps.simulation),
+    },
+  };
+}
+
+const INSUFFICIENT_COP = fail(409, "insufficient_cop_balance", "No tienes saldo suficiente en pesos para pagar el arriendo.");
+
+function seedBalanceCOP(personId: string): number {
+  return getBalances(personId)?.COP ?? 0;
+}
+
+/** Seed COP balance minus the simulated rent payments; `POST /api/demo/reset` restores it. */
+async function currentBalanceCOP(personId: string, simulation: SimulationStore): Promise<number> {
+  return copBalanceAfterPayments(seedBalanceCOP(personId), await simulation.listPayments(personId));
 }
 
 /** What María's rent screen shows before she confirms a payment. Read-only. */
@@ -186,6 +209,7 @@ export async function getRentOverview(personId: string, simulation: SimulationSt
   const history = await getHistory(personId, simulation);
   const next = nextRentInstallment(history);
   if (!next) return fail(409, "no_rent_history", "No hay un arriendo para pagar.").body;
+  const balanceCOP = await currentBalanceCOP(personId, simulation);
   return {
     amountCOP: next.lastRent.amount,
     counterparty: next.lastRent.counterparty,
@@ -193,6 +217,8 @@ export async function getRentOverview(personId: string, simulation: SimulationSt
     dueDate: next.dueDate,
     payable: next.payable,
     onTimePayments: calculateMetrics(history, DEMO_AS_OF).onTimePayments,
+    balanceCOP,
+    shortfallCOP: next.payable ? copShortfall(balanceCOP, next.lastRent.amount) : 0,
   };
 }
 

@@ -112,16 +112,24 @@ test("Simón can start his reserve but his balance cannot complete or lock it", 
   expect(await reserveState(request)).toBe("building");
 });
 
-test("Simón pays his rent after confirming, and his history adds an on-time payment", async ({ page }) => {
+test("Simón sees he lacks pesos for the rent and cannot pay it, not even with a direct request", async ({ page, request }) => {
   await page.goto("/simon/arriendo");
   await expectNoMaria(page);
+  await expect(page.getByTestId("rent-status")).toHaveText("$2.000.000");
   await expect(page.getByTestId("rent-on-time")).toHaveText("30 de 36");
-  await page.getByTestId("start-rent").click();
-  await page.getByTestId("cancel-operation").click();
-  await page.getByTestId("start-rent").click();
-  await page.getByTestId("confirm-rent").click();
-  await expect(page.getByTestId("rent-status")).toHaveText("Pago enviado por Bre-B");
-  await expect(page.getByTestId("rent-on-time")).toHaveText("31 de 37");
+  await expect(page.getByTestId("rent-balance-cop")).toHaveText("$500.000");
+  await expect(page.getByTestId("rent-shortfall")).toContainText("te faltan $1.500.000");
+  await expect(page.getByTestId("start-rent")).toHaveCount(0);
+
+  const metricsBefore = await (await request.get("/api/persons/simon/metrics")).json();
+  const response = await request.post("/api/rent/pay", { data: { personId: "simon" } });
+  expect(response.status()).toBe(409);
+  expect(await response.json()).toEqual({ error: { code: "insufficient_cop_balance", message: "No tienes saldo suficiente en pesos para pagar el arriendo." } });
+  expect(await (await request.get("/api/persons/simon/metrics")).json()).toEqual(metricsBefore);
+
+  await page.reload();
+  await expect(page.getByTestId("rent-on-time")).toHaveText("30 de 36");
+  await expect(page.getByTestId("rent-balance-cop")).toHaveText("$500.000");
 });
 
 test("any other profile is a 404", async ({ page }) => {
