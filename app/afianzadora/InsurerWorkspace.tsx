@@ -13,7 +13,7 @@ export default function InsurerWorkspace() {
   const holder = claims ? { jti: claims.jti, holderName: claims.name } : null;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(380px,1fr)]">
       <SurfaceCard className="space-y-6"><CertificateVerifier onVerified={setClaims} /></SurfaceCard>
       <aside className="space-y-5">
         <SurfaceCard>

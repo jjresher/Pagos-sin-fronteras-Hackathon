@@ -39,6 +39,13 @@ test("María shares a code that the insurer can open only once", async ({ browse
   await expect(answers.nth(0)).toHaveText("Sí. El ingreso mensual verificado de María está entre $8.000.000 y $10.500.000, al menos 2 veces un canon de $2.000.000.");
   await expect(insurer.getByTestId("chat-trace").nth(0)).toHaveText("Usó: ingreso vs canon · regla 2× · dato firmado");
   await expect(insurer.getByTestId("chat-question")).toHaveValue("");
+  // Messenger layout: the answer sits under its question, and an asked suggestion goes away.
+  const firstExchange = insurer.getByTestId("chat-exchange").nth(0);
+  const questionBox = await firstExchange.getByText("¿Le alcanza para un canon de $2.000.000?").boundingBox();
+  const answerBox = await answers.nth(0).boundingBox();
+  expect(answerBox!.y).toBeGreaterThan(questionBox!.y);
+  await expect(insurer.getByTestId("suggested-rent")).toHaveCount(0);
+  await expect(insurer.getByTestId("suggested-clients")).toBeVisible();
 
   await insurer.getByTestId("suggested-clients").click();
   await expect(answers.nth(1)).toHaveText("María no autorizó compartir eso.");
