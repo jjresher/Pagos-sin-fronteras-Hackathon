@@ -266,7 +266,7 @@ describe("María's screen overviews", () => {
   it("plans María's reserve from her current rent and level, and tracks what is missing", async () => {
     const deps = makeDeps();
     expect(await getReserveOverview("maria", deps.simulation)).toEqual({
-      reserve: null, plan: { rentCOP: RENT, months: 1, targetUSD: 500 }, balanceUSD: 500, remainingUSD: 0,
+      reserve: null, plan: { rentCOP: RENT, months: 1, targetUSD: 500 }, balanceUSD: 500, remainingUSD: 0, shortfallUSD: 0,
     });
 
     await reserveAction(deps, "create", { rentCOP: RENT });
@@ -282,8 +282,11 @@ describe("María's screen overviews", () => {
   it("sizes Simón's plan by his low level, above his USD balance", async () => {
     const deps = makeDeps();
     expect(await getReserveOverview("simon", deps.simulation)).toEqual({
-      reserve: null, plan: { rentCOP: RENT, months: 3, targetUSD: 1500 }, balanceUSD: 300, remainingUSD: 0,
+      reserve: null, plan: { rentCOP: RENT, months: 3, targetUSD: 1500 }, balanceUSD: 300, remainingUSD: 0, shortfallUSD: 1200,
     });
+    await reserveAction(deps, "create", { rentCOP: RENT }, "simon");
+    await reserveAction(deps, "contribute", { amountUSD: 300 }, "simon");
+    expect(await getReserveOverview("simon", deps.simulation)).toMatchObject({ reserve: { savedUSD: 300 }, remainingUSD: 1200, shortfallUSD: 1200 });
   });
 
   it("shows the next rent installment and switches to up to date after paying", async () => {

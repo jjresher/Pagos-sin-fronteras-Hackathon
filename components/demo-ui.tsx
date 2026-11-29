@@ -48,8 +48,8 @@ export function ActionLink({ children, testId, href, dark = false, variant = "pr
   return <Link href={href} data-testid={testId} className={buttonClasses(dark, variant)}>{children}</Link>;
 }
 
-/** Inner screens of María's app: back link, centered title, content and demo footer. */
-export function MariaScreen({ title, children, backHref = "/maria/huella" }: { title: string; children: ReactNode; backHref?: string }) {
+/** Inner screens of the person's mobile app (María or Simón): back link, centered title, content and demo footer. */
+export function PersonaScreen({ title, children, backHref }: { title: string; children: ReactNode; backHref: string }) {
   return (
     <main className="min-h-screen bg-[#e8ece9] text-[#f4f7f4] min-[481px]:py-5">
       <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col gap-6 bg-[#141414] px-5 pb-10 pt-6 min-[481px]:min-h-[calc(100vh-40px)] min-[481px]:rounded-[28px] min-[481px]:border min-[481px]:border-[#3a3a3a]">

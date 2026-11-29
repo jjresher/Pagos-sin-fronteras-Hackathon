@@ -56,6 +56,8 @@ export interface ReserveOverview {
   /** Reserve a new `create` would open, sized with the current rent and level. */
   plan: { rentCOP: number; months: 1 | 2 | 3; targetUSD: number };
   balanceUSD: number;
+  /** What the USD balance lacks to reach the target (0 when it is enough). Simón: US$1.500 − US$300 = US$1.200. */
+  shortfallUSD: number;
   /** What is still missing to reach the current reserve's target (0 without one). */
   remainingUSD: number;
 }

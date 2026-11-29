@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowUpRight, LockKeyhole, ShieldCheck } from "lucide-react";
-import { MariaScreen, SurfaceCard } from "@/components/demo-ui";
+import { PersonaScreen, SurfaceCard } from "@/components/demo-ui";
 import type { CertificateCreateResponse, Metrics, RevokeResponse } from "@/lib/types";
 import { postJson } from "@/lib/post-json";
 
@@ -32,7 +32,8 @@ function formatExpiry(isoDate: string): string {
   return date.toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
 }
 
-export default function CompartirPage() {
+/** Scope selection, consent, one-time code and revocation for the person in `personId`. */
+export default function ShareFlow({ personId, backHref }: { personId: string; backHref: string }) {
   const [step, setStep] = useState<Step>("selecting");
   const [selectedScope, setSelectedScope] = useState<Set<ScopeKey>>(
     new Set(SCOPE_OPTIONS.filter((o) => o.defaultChecked).map((o) => o.key))
@@ -59,7 +60,7 @@ export default function CompartirPage() {
     setError(null);
     setLoading(true);
     try {
-      const result = await postJson<CertificateCreateResponse>("/api/certificates", { personId: "maria", scope: Array.from(selectedScope) });
+      const result = await postJson<CertificateCreateResponse>("/api/certificates", { personId, scope: Array.from(selectedScope) });
       if (!result.ok) {
         setError(result.message);
         setStep("consenting");
@@ -119,7 +120,7 @@ export default function CompartirPage() {
   }
 
   return (
-    <MariaScreen title="Compartir">
+    <PersonaScreen title="Compartir" backHref={backHref}>
         <SurfaceCard dark className="flex items-start gap-4">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#303a35] text-[#2df5ae]"><ArrowUpRight size={25} strokeWidth={1.8} /></span>
           <div><h2 className="text-lg font-semibold">Tú tienes el control</h2><p className="mt-1 text-sm leading-5 text-[#b7b7b7]">Elige tus datos y autoriza antes de compartirlos.</p></div>
@@ -263,6 +264,6 @@ export default function CompartirPage() {
           </SurfaceCard>
         )}
 
-    </MariaScreen>
+    </PersonaScreen>
   );
 }

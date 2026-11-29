@@ -24,7 +24,7 @@ Lee `idea.md`, `demo-script.md` y `contracts.md` antes de crear una pantalla, un
 Next.js (App Router) + TypeScript estricto + Tailwind · Gemini con `@google/genai` · firma JWS ES256 con `jose` · Upstash Redis (store en memoria si faltan sus variables) · Vercel · Vitest + Playwright · npm.
 
 ## Estructura
-- `app/maria/`: app móvil de la persona
+- `app/[persona]/`: app móvil de la persona (`/maria` y `/simon`; perfiles en `app/[persona]/profiles.ts`)
 - `app/afianzadora/`: portal web de la afianzadora
 - `app/api/`: rutas; las formas de request y response están en `docs/contracts.md`
 - `lib/types.ts`: tipos compartidos. Es la fuente de verdad; no dupliques tipos en otros archivos

@@ -1,23 +1,26 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowUpRight, ChevronRight, CircleDollarSign, Fingerprint, ShieldCheck, Wallet } from "lucide-react";
-import { MariaScreen, SurfaceCard, ErrorNotice } from "@/components/demo-ui";
+import { PersonaScreen, SurfaceCard, ErrorNotice } from "@/components/demo-ui";
 import { getPersonMetrics, getRentOverview, getReserveOverview } from "@/lib/simulation-service";
 import { formatCOP, formatUSD } from "@/lib/format";
+import { personaFrom, personaPath } from "../profiles";
 
 export const dynamic = "force-dynamic";
 
 const LEVEL_LABELS = { high: "Alto", medium: "Medio", low: "Bajo" } as const;
 
-export default async function HuellaPage() {
+export default async function HuellaPage({ params }: { params: Promise<{ persona: string }> }) {
+  const profile = await personaFrom(params);
+  const path = (suffix = "") => personaPath(profile, suffix);
   const [metrics, reserve, rent] = await Promise.all([
-    getPersonMetrics("maria"),
-    getReserveOverview("maria"),
-    getRentOverview("maria"),
+    getPersonMetrics(profile.personId),
+    getReserveOverview(profile.personId),
+    getRentOverview(profile.personId),
   ]);
 
   if ("error" in metrics) {
-    return <MariaScreen title="Mi Huella" backHref="/maria"><ErrorNotice>No se pudo cargar tu Huella: {metrics.error.message}</ErrorNotice></MariaScreen>;
+    return <PersonaScreen title="Mi Huella" backHref={path()}><ErrorNotice>No se pudo cargar tu Huella: {metrics.error.message}</ErrorNotice></PersonaScreen>;
   }
 
   const reserveDetail = "error" in reserve ? "Consulta tu reserva" : !reserve.reserve || reserve.reserve.status === "released"
@@ -26,17 +29,17 @@ export default async function HuellaPage() {
   const rentDetail = "error" in rent ? "Consulta tu arriendo" : rent.payable ? `Próxima cuota: ${formatCOP(rent.amountCOP)}` : "Estás al día";
 
   return (
-    <MariaScreen title="Mi Huella" backHref="/maria">
+    <PersonaScreen title="Mi Huella" backHref={path()}>
       <SurfaceCard dark className="flex items-center gap-4">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#294b3a] text-lg font-semibold text-[#2df5ae]" aria-label="Avatar de María">MD</div>
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#294b3a] text-lg font-semibold text-[#2df5ae]" aria-label={`Avatar de ${profile.name}`}>{profile.initials}</div>
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold">María</h2>
-          <p className="truncate text-sm text-[#2df5ae]">$mariadisena</p>
+          <h2 className="text-lg font-semibold">{profile.name}</h2>
+          <p className="truncate text-sm text-[#2df5ae]">{profile.belotag}</p>
           <p className="mt-1 text-xs text-[#b7b7b7]">Huella · nivel {LEVEL_LABELS[metrics.level]}</p>
         </div>
       </SurfaceCard>
 
-      <Link href="/maria/nivel" className="flex min-h-[96px] items-center gap-4 rounded-[22px] border border-[#3a3a3a] bg-[#252525] p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2df5ae]">
+      <Link href={path("/nivel")} className="flex min-h-[96px] items-center gap-4 rounded-[22px] border border-[#3a3a3a] bg-[#252525] p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2df5ae]">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#303a35] text-[#2df5ae]"><ShieldCheck size={24} /></span>
         <span className="min-w-0 flex-1"><span className="block font-semibold">Tu historia cuenta</span><span className="mt-1 block text-sm leading-5 text-[#b7b7b7]">Tus ingresos y pagos pueden ayudarte a arrendar.</span></span>
         <ChevronRight size={20} className="shrink-0 text-[#2df5ae]" />
@@ -45,13 +48,13 @@ export default async function HuellaPage() {
       <section aria-labelledby="huella-actions">
         <h2 id="huella-actions" className="mb-3 text-lg font-semibold">Explora tu Huella</h2>
         <div className="overflow-hidden rounded-[22px] border border-[#3a3a3a] bg-[#252525]">
-          <HubRow href="/maria/nivel" icon={<Fingerprint size={21} />} title="Mi nivel" detail={`${LEVEL_LABELS[metrics.level]} · basado en tu historial`} />
-          <HubRow href="/maria/compartir" icon={<ArrowUpRight size={21} />} title="Compartir" detail="Elige qué verá la afianzadora" />
-          <HubRow href="/maria/reserva" icon={<Wallet size={21} />} title="Reserva" detail={reserveDetail} />
-          <HubRow href="/maria/arriendo" icon={<CircleDollarSign size={21} />} title="Pagar arriendo" detail={rentDetail} />
+          <HubRow href={path("/nivel")} icon={<Fingerprint size={21} />} title="Mi nivel" detail={`${LEVEL_LABELS[metrics.level]} · basado en tu historial`} />
+          <HubRow href={path("/compartir")} icon={<ArrowUpRight size={21} />} title="Compartir" detail="Elige qué verá la afianzadora" />
+          <HubRow href={path("/reserva")} icon={<Wallet size={21} />} title="Reserva" detail={reserveDetail} />
+          <HubRow href={path("/arriendo")} icon={<CircleDollarSign size={21} />} title="Pagar arriendo" detail={rentDetail} />
         </div>
       </section>
-    </MariaScreen>
+    </PersonaScreen>
   );
 }
 

@@ -1,17 +1,21 @@
 import { Fingerprint, ShieldCheck } from "lucide-react";
-import { ErrorNotice, MariaScreen, SummaryRow, SurfaceCard } from "@/components/demo-ui";
+import { ErrorNotice, PersonaScreen, SummaryRow, SurfaceCard } from "@/components/demo-ui";
 import { getPersonMetrics } from "@/lib/simulation-service";
 import { formatCOP } from "@/lib/format";
+import { personaFrom } from "../profiles";
 
 export const dynamic = "force-dynamic";
 
 const LEVEL_LABELS = { high: "Alto", medium: "Medio", low: "Bajo" } as const;
 
-export default async function LevelPage() {
-  const metrics = await getPersonMetrics("maria");
-  if ("error" in metrics) return <MariaScreen title="Mi nivel"><ErrorNotice>No se pudo cargar tu nivel: {metrics.error.message}</ErrorNotice></MariaScreen>;
+export default async function LevelPage({ params }: { params: Promise<{ persona: string }> }) {
+  const profile = await personaFrom(params);
+  const backHref = `/${profile.personId}/huella`;
+  const metrics = await getPersonMetrics(profile.personId);
+  if ("error" in metrics) return <PersonaScreen title="Mi nivel" backHref={backHref}><ErrorNotice>No se pudo cargar tu nivel: {metrics.error.message}</ErrorNotice></PersonaScreen>;
+  const hasLatePayments = metrics.onTimePayments.onTime < metrics.onTimePayments.total;
 
-  return <MariaScreen title="Mi nivel">
+  return <PersonaScreen title="Mi nivel" backHref={backHref}>
     <SurfaceCard dark>
       <div className="flex items-center gap-4">
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#2df5ae] text-[#10221a]"><Fingerprint size={31} strokeWidth={1.7} /></div>
@@ -26,9 +30,10 @@ export default async function LevelPage() {
         <dl>
           <SummaryRow label="Ingreso mensual verificado" value={`${formatCOP(metrics.monthlyIncomeRangeCOP[0])} – ${formatCOP(metrics.monthlyIncomeRangeCOP[1])}`} />
           <SummaryRow label="Meses de historial" value={metrics.historyMonths} />
-          <SummaryRow label="Pagos a tiempo" value={`${metrics.onTimePayments.onTime} de ${metrics.onTimePayments.total}`} />
+          <SummaryRow label="Pagos a tiempo" value={`${metrics.onTimePayments.onTime} de ${metrics.onTimePayments.total}`} testId="level-on-time" />
         </dl>
+        {hasLatePayments && <p data-testid="level-late-note" className="mt-4 text-sm leading-6 text-[#d5e1d8]">Algunos pagos con fecha límite llegaron tarde. Cada arriendo y servicio que pagues a tiempo mejora tu nivel.</p>}
       </SurfaceCard>
     </section>
-  </MariaScreen>;
+  </PersonaScreen>;
 }

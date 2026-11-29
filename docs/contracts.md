@@ -49,6 +49,7 @@ export interface ReserveOverview {
   reserve: Reserve | null;
   plan: { rentCOP: number; months: 1 | 2 | 3; targetUSD: number };
   balanceUSD: number; remainingUSD: number;
+  shortfallUSD: number; // lo que le falta al saldo USD para la meta; 0 si alcanza
 }
 export interface RentOverview {
   amountCOP: number; counterparty: string; channel: 'BRE_B';
@@ -132,7 +133,7 @@ Códigos de error de las rutas de certificado:
 - **Pago de arriendo:** paga la cuota siguiente a la última del historial, por Bre-B, con fecha `DEMO_AS_OF`, mismo monto e inmobiliaria del último arriendo. Solo se puede pagar la cuota que vence el mes siguiente o antes, así que es una vez por mes; repetir responde 409. El saldo del seed no cambia.
 - **Historial:** `getHistory` en `lib/data/source.ts` devuelve el seed más los pagos simulados. Métricas, certificados nuevos y `/maria` lo usan, así que un pago se ve en el siguiente certificado (María: pagos a tiempo de 36/36 a 37/37).
 - El estado vive en el mismo almacenamiento que los certificados: memoria o Upstash. Reiniciar el servidor en memoria borra reservas, fianzas y pagos; para repetir la demo sin reiniciar, ver «Reinicio de la demo».
-- **Pantallas de María:** `/maria`, `/maria/reserva` y `/maria/arriendo` se generan en el servidor con `getReserveOverview` y `getRentOverview` (`lib/simulation-service.ts`), de solo lectura. Dan la meta de una reserva nueva (canon y nivel actual), el saldo en USD, lo que falta para la meta (`remainingUSD`, el monto que envía «Completar reserva») y la próxima cuota de arriendo (`payable: false` cuando ya se pagó la del mes). Las mutaciones van por `POST /api/reserves/:personId` y `POST /api/rent/pay`, siempre después de un botón de confirmación.
+- **Pantallas de la persona:** `/maria` y `/simon` (con `/huella`, `/nivel`, `/compartir`, `/reserva` y `/arriendo`) comparten las vistas de `app/[persona]/`; identidad, belotag y avatar salen de `app/[persona]/profiles.ts` y cualquier otro segmento da 404. Se generan en el servidor con `getReserveOverview` y `getRentOverview` (`lib/simulation-service.ts`), de solo lectura. Dan la meta de una reserva nueva (canon y nivel actual), el saldo en USD, lo que falta para la meta (`remainingUSD`, el monto que envía «Completar reserva»), lo que le falta al saldo en dólares para cubrir la meta (`shortfallUSD`; Simón: US$1.200, María: 0) y la próxima cuota de arriendo (`payable: false` cuando ya se pagó la del mes). Las mutaciones van por `POST /api/reserves/:personId` y `POST /api/rent/pay`, siempre después de un botón de confirmación.
 - El canon de la reserva es el del nuevo arriendo de la demo; no es editable para que coincida con la fianza.
 
 Las operaciones del mock no cambian estado.

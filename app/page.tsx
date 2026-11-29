@@ -28,6 +28,17 @@ export default function Home() {
             <span className="text-sm text-[#bed3c5]">Cliente simulada · acceso con un toque</span>
           </Link>
           <Link
+            href="/simon"
+            data-testid="entry-simon"
+            className="flex min-h-48 flex-col justify-between rounded-[28px] bg-[#2a2f2b] p-6 text-[#f7fbf8] transition-colors hover:bg-[#3a423c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#177047]"
+          >
+            <span className="text-sm text-[#bed3c5]">Experiencia de la persona · contraste</span>
+            <span className="flex items-end justify-between gap-4 text-2xl font-semibold leading-tight tracking-tight">
+              Entrar como Simón <ArrowUpRight aria-hidden="true" className="shrink-0 text-[#5fe3a0]" />
+            </span>
+            <span className="text-sm text-[#bed3c5]">Cliente simulado · pagos tardíos y reserva incompleta</span>
+          </Link>
+          <Link
             href="/afianzadora"
             data-testid="entry-insurer"
             className="flex min-h-48 flex-col justify-between rounded-[28px] border border-[#c7d4ca] bg-white p-6 transition-colors hover:bg-[#f8faf8] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#177047]"
