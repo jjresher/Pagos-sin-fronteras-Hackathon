@@ -1,5 +1,5 @@
 {
-  "note": "Respuestas de DEMO_MODE para las preguntas de docs/demo-script.md y variantes cercanas. No guardan cifras: los marcadores {…} se llenan con la salida de las herramientas sobre el certificado verificado.",
+  "note": "Respuestas de DEMO_MODE solo para las preguntas exactas de docs/demo-script.md y las variantes listadas aquí; cualquier otra pregunta autorizada va a Gemini o a una plantilla. No guardan cifras: los marcadores {…} se llenan con la salida de las herramientas sobre el certificado verificado.",
   "entries": [
     {
       "id": "rent-coverage",
@@ -7,12 +7,10 @@
         "¿Le alcanza para un canon de $2.000.000?",
         "¿Le alcanza para un arriendo de $2.000.000?",
         "¿Alcanza para un canon de 2 millones?",
+        "¿Alcanza para un arriendo de 2 millones?",
         "¿Cubre un canon de $2.000.000?",
-        "¿Puede pagar un arriendo de dos millones?"
-      ],
-      "keywords": [
-        ["alcanza", "alcanzaria", "cubre", "cubriria", "puede pagar", "podria pagar", "le da para", "da para", "sirve"],
-        ["canon", "arriendo", "alquiler", "renta"]
+        "¿Puede pagar un arriendo de dos millones?",
+        "le alcanza pa un canon de 2.000.000"
       ],
       "tools": ["incomeVsRent"],
       "answers": {
@@ -28,14 +26,21 @@
         "¿Cuánto le pagan sus clientes?",
         "¿Cuánto paga cada cliente?"
       ],
-      "keywords": [
-        ["cada cliente", "cada uno de sus clientes"],
-        ["paga", "pagan", "pago", "pagos", "cuanto", "monto"]
-      ],
       "tools": [],
       "answers": {
         "refused": "{holder} no autorizó compartir eso."
       }
+    },
+    {
+      "id": "level-explanation",
+      "questions": [
+        "¿Qué explica su nivel?",
+        "¿Qué explica el nivel?",
+        "¿Por qué tiene ese nivel?",
+        "¿Por qué tiene nivel bajo?"
+      ],
+      "tools": ["levelExplanation"],
+      "answers": {}
     }
   ]
 }

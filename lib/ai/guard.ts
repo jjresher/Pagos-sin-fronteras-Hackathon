@@ -173,8 +173,9 @@ export function toolNumbers(records: readonly ToolCallRecord[]): Set<number> {
 }
 
 const MAX_ANSWER_LENGTH = 500;
-// Jargon the UI never shows, and numbers in words the check below cannot read.
-const FORBIDDEN_IN_ANSWER = /\b(token|jws|jwt|cripto|crypto|usdt|usdc|stablecoin|firma digital|millon|millones|mil|percent|por ciento)\b/;
+// Jargon the UI never shows, numbers in words the check below cannot read, and raw tool output
+// (level values, field and tool names) that the model should have put in plain Spanish.
+const FORBIDDEN_IN_ANSWER = /\b(token|jws|jwt|cripto|crypto|usdt|usdc|stablecoin|firma digital|millon|millones|mil|percent|por ciento|low|medium|high|unshared|factors|authorized|comparedlevel|herramienta|herramientas|incomevsrent|incomerange|ontimepayments|historymonths|topclientshare|levelexplanation|monthswithincome|topclientsharepct)\b/;
 
 /**
  * Barrier after the model: false means the answer is discarded and a template is used.

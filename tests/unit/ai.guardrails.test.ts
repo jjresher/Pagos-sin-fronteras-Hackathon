@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST } from "../../app/api/chat/route";
-import { GEMINI_MODEL, modelFromEnv, type VerifierModel, type VerifierModelRequest } from "../../lib/ai/client";
+import { GEMINI_MODEL, MODEL_TIMEOUT_MS, modelFromEnv, PROVIDER_DEADLINE_MS, type VerifierModel, type VerifierModelRequest } from "../../lib/ai/client";
 import { checkAnswer, checkQuestion, numberValues } from "../../lib/ai/guard";
 import { parseRentCOP, planQuestion } from "../../lib/ai/intent";
 import { cachedAnswer, cachedQuestions } from "../../lib/ai/templates";
@@ -65,15 +65,17 @@ function makeDeps(store: CertificateStore = new MemoryCertificateStore(), now = 
   return { certificates: store, simulation: new MemorySimulationStore(), keys: async () => keys, now: () => now };
 }
 
-async function share(deps: ServiceDeps, scope: Array<keyof Metrics> = SHARED_SCOPE): Promise<string> {
-  const result = await createCertificate({ personId: "maria", scope }, deps);
+async function share(deps: ServiceDeps, scope: Array<keyof Metrics> = SHARED_SCOPE, personId = "maria"): Promise<string> {
+  const result = await createCertificate({ personId, scope }, deps);
   expect(result.status).toBe(201);
   return (result.body as CertificateCreateResponse).jti;
 }
 
-async function ask(question: string, options: { model?: FakeModel | null; demoMode?: boolean; scope?: Array<keyof Metrics> } = {}) {
+interface AskOptions { model?: FakeModel | null; demoMode?: boolean; scope?: Array<keyof Metrics>; personId?: string }
+
+async function ask(question: string, options: AskOptions = {}) {
   const deps = makeDeps();
-  const jti = await share(deps, options.scope);
+  const jti = await share(deps, options.scope, options.personId);
   const model = options.model === undefined ? new FakeModel() : options.model;
   const result = await askVerifier({ jti, question }, deps, { model, demoMode: options.demoMode ?? false });
   return { status: result.status, body: result.body as ChatResponse, model };
@@ -221,10 +223,10 @@ describe("read-only tools", () => {
 
   it("reads only claims.metrics, never other fields of the claims", () => {
     const claims = { ...claimsFixture(), transactions: [{ counterparty: CLIENT_NAMES[0], amount: 1 }] } as CertificateClaims;
-    for (const tool of ["incomeRange", "onTimePayments", "historyMonths", "level", "topClientShare"] as const) {
+    for (const tool of ["incomeRange", "onTimePayments", "historyMonths", "level", "topClientShare", "levelExplanation"] as const) {
       expect(JSON.stringify(runTool(claims, tool).result)).not.toContain(CLIENT_NAMES[0]);
     }
-    expect(TOOL_DECLARATIONS.map((tool) => tool.name)).toEqual(["incomeVsRent", "incomeRange", "onTimePayments", "historyMonths", "level", "topClientShare"]);
+    expect(TOOL_DECLARATIONS.map((tool) => tool.name)).toEqual(["incomeVsRent", "incomeRange", "onTimePayments", "historyMonths", "level", "topClientShare", "levelExplanation"]);
   });
 
   it("rejects unknown tools and bad arguments from the model", () => {
@@ -409,6 +411,11 @@ describe("barrier after the model: numbers must come from a tool", () => {
     expect(checkAnswer("El ingreso de maria está entre $8.000.000 y $10.500.000.", records, "María")).toBe(true);
     expect(checkAnswer("Su ingreso está entre $8.000.000 y $10.500.000.", records, "María")).toBe(false);
     expect(checkAnswer("", records, "María")).toBe(false);
+    // Raw tool output instead of plain Spanish: level values, field and tool names.
+    expect(checkAnswer("Simón tiene nivel bajo porque su nivel actual es low y se compara con medium.", [], "Simón")).toBe(false);
+    expect(checkAnswer("Según la herramienta, Simón tiene nivel bajo.", [], "Simón")).toBe(false);
+    expect(checkAnswer("El dato onTimePayments de Simón está en unshared.", [], "Simón")).toBe(false);
+    expect(checkAnswer("Simón tiene nivel bajo; el certificado no incluye sus pagos a tiempo.", [], "Simón")).toBe(true);
   });
 
   it("reads Colombian and English thousands separators", () => {
@@ -454,6 +461,9 @@ describe("barrier after the model: numbers must come from a tool", () => {
     expect(modelFromEnv({})).toBeNull();
     expect(modelFromEnv({ GEMINI_API_KEY: "  " })).toBeNull();
     expect(modelFromEnv({ GEMINI_API_KEY: "test-key" })?.name).toBe(GEMINI_MODEL);
+    // Gemini answers 400 to a deadline under 10 s; the shorter demo cut is our own abort signal.
+    expect(PROVIDER_DEADLINE_MS).toBeGreaterThanOrEqual(10_000);
+    expect(MODEL_TIMEOUT_MS).toBeLessThan(PROVIDER_DEADLINE_MS);
 
     expect((await ask(RENT_QUESTION, { model: null })).body).toEqual({ answer: RENT_ANSWER, trace: RENT_TRACE });
     expect((await ask("¿Cuántos meses de historial tiene?", { model: null })).body).toEqual({
@@ -487,10 +497,30 @@ describe("demo mode", () => {
     expect(model?.calls).toBe(0);
   });
 
-  it("fills the cached phrasing with the tool output for another rent", async () => {
-    const { body, model } = await ask("¿Y le alcanza para un canon de $5.000.000?", { demoMode: true });
-    expect(body.answer).toBe("No. El ingreso verificado de María ($8.000.000 a $10.500.000) no alcanza $10.000.000, lo que pide la regla de 2 veces el canon.");
-    expect(model?.calls).toBe(0);
+  it("sends a question that is not in the cache to the model, even when it names a rent", async () => {
+    const short = "No. El ingreso verificado de María ($8.000.000 a $10.500.000) no alcanza $10.000.000, lo que pide la regla de 2 veces el canon.";
+    const question = "¿Y le alcanza para un canon de $5.000.000?";
+    const honest = "No: María necesita un ingreso de $10.000.000 y el suyo verificado empieza en $8.000.000.";
+    const model = new FakeModel((request) => {
+      request.runTool({ name: "incomeVsRent", args: { rentCOP: 5000000 } });
+      return honest;
+    });
+    const withModel = await ask(question, { demoMode: true, model });
+    expect(model.calls).toBe(1);
+    expect(withModel.body.answer).toBe(honest);
+    // Without a key, the same question gets the deterministic template.
+    expect((await ask(question, { demoMode: true, model: null })).body.answer).toBe(short);
+  });
+
+  it.each([
+    "¿Le alcanza con lo que gana para vivir sola en un canon alto?",
+    "¿Qué tan estable es su historial para una fianza de un año?",
+    "Cuéntame, ¿le alcanzaría para un arriendo cerca de la universidad de 2 millones?",
+  ])("an open authorized question goes to the model in demo mode: %s", async (question) => {
+    const model = new FakeModel(() => "Puedo decirte lo que María autorizó.");
+    const { body } = await ask(question, { demoMode: true, model });
+    expect(model.calls).toBe(1);
+    expect(body.answer).toBe("Puedo decirte lo que María autorizó.");
   });
 
   it("keeps no figures in the cache file and agrees with the guard", () => {
@@ -523,6 +553,95 @@ describe("demo mode", () => {
     expect(await rent.json()).toEqual({ answer: RENT_ANSWER, trace: RENT_TRACE });
     expect(await (await chat(CLIENTS_QUESTION)).json()).toEqual({ answer: REFUSAL, trace: [] });
     expect(network).not.toHaveBeenCalled();
+  });
+});
+
+describe("what explains the level", () => {
+  const LEVEL_QUESTION = "¿Qué explica su nivel?";
+  const SIMON_ANSWER = "Simón tiene nivel bajo: hizo a tiempo 30 de 36 pagos con fecha límite (83 %), y el nivel medio pide al menos el 85 %.";
+  const SIMON_TRACE = [{ tool: "levelExplanation", rule: "85 % a tiempo", source: "dato firmado" }];
+  const simon = (question: string, options: AskOptions = {}) => ask(question, { personId: "simon", ...options });
+
+  it("answers Simón's 30 of 36 (83 %) against the 85 % of level medium from the cache, without the model", async () => {
+    const { body, model } = await simon(LEVEL_QUESTION, { demoMode: true });
+    expect(model?.calls).toBe(0);
+    expect(body).toEqual({ answer: SIMON_ANSWER, trace: SIMON_TRACE });
+    expect(formatChatTrace(body.trace ?? [])).toBe("Usó: explicación del nivel · regla 85 % a tiempo · dato firmado");
+  });
+
+  it("works for other holders with their own signed metrics", async () => {
+    const { body } = await ask(LEVEL_QUESTION, { demoMode: true });
+    expect(body.answer).toBe("María tiene nivel alto: hizo a tiempo 36 de 36 pagos con fecha límite (100 %), y el nivel alto pide al menos el 95 %.");
+    expect(body.trace).toEqual([{ tool: "levelExplanation", rule: "95 % a tiempo", source: "dato firmado" }]);
+  });
+
+  it.each(["¿Por qué tiene nivel bajo?", "¿Cuál es el motivo de su nivel?", "¿A qué se debe su perfil de riesgo?"])(
+    "plans the explanation, not only the level: %s",
+    (question) => {
+      expect(planQuestion(question).calls).toEqual([{ tool: "levelExplanation", args: {} }]);
+    },
+  );
+  it("still plans only the level when the question does not ask why", () => {
+    expect(planQuestion("¿Qué nivel tiene?").calls).toEqual([{ tool: "level", args: {} }]);
+  });
+
+  it("with a reduced scope it neither reveals nor derives the on-time payments", async () => {
+    for (const demoMode of [true, false]) {
+      const { body } = await simon(LEVEL_QUESTION, { demoMode, model: null, scope: ["level", "historyMonths"] });
+      expect(body.answer).toBe("Simón tiene nivel bajo. Este certificado no incluye los datos que explican el nivel de Simón.");
+      expect(body.answer).not.toMatch(/\d/);
+      expect(body.trace).toEqual([{ tool: "levelExplanation", source: "dato firmado" }]);
+    }
+  });
+
+  it("refuses before the model when the level itself was not shared", async () => {
+    const { body, model } = await simon(LEVEL_QUESTION, { scope: ["onTimePayments", "historyMonths"] });
+    expect(body).toEqual({ answer: "Simón no autorizó compartir eso.", trace: [] });
+    expect(model?.calls).toBe(0);
+  });
+
+  it("does not name a cause when the shared factor meets the threshold and the rest is not shared", () => {
+    const claims = claimsFixture({ name: "Laura", scope: ["level", "onTimePayments"], metrics: { level: "low", onTimePayments: { onTime: 36, total: 36 } } });
+    const record = runTool(claims, "levelExplanation");
+    const { answer } = cachedAnswer(LEVEL_QUESTION, claims)!;
+    expect(answer).toBe(
+      "Laura tiene nivel bajo: hizo a tiempo 36 de 36 pagos con fecha límite (100 %), lo que cumple lo que pide el nivel medio (al menos el 85 %). "
+      + "El certificado de Laura no incluye los demás datos que definen el nivel, así que no puedo atribuirlo a otra causa.",
+    );
+    expect(record.result).toMatchObject({ unshared: ["monthsWithIncome"] });
+    expect(checkAnswer(answer, [record], "Laura")).toBe(true);
+  });
+
+  it("an open explanation question goes to the model, which only copies the tool's figures", async () => {
+    const honest = "Simón hizo a tiempo 30 de 36 pagos (83 %), por debajo del 85 % que pide el nivel medio.";
+    const model = new FakeModel((request) => {
+      expect(request.runTool({ name: "levelExplanation", args: {} })).toMatchObject({ level: "low", comparedLevel: "medium" });
+      return honest;
+    });
+    const { body } = await simon("¿Y qué tendría que mejorar para subir de nivel? ¿Por qué está así?", { demoMode: true, model });
+    expect(model.calls).toBe(1);
+    expect(body).toEqual({ answer: honest, trace: SIMON_TRACE });
+  });
+
+  it("discards an invented figure or a provider failure and answers with the template", async () => {
+    const inventing = new FakeModel((request) => {
+      request.runTool({ name: "levelExplanation", args: {} });
+      return "Simón llegó tarde 8 veces y tiene 84 % a tiempo.";
+    });
+    expect((await simon("¿Por qué Simón quedó así de nivel?", { model: inventing })).body).toEqual({ answer: SIMON_ANSWER, trace: SIMON_TRACE });
+
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const failing = new FakeModel(() => { throw new Error("provider down"); });
+    expect((await simon("¿Por qué Simón quedó así de nivel?", { model: failing })).body).toEqual({ answer: SIMON_ANSWER, trace: SIMON_TRACE });
+    expect(failing.calls).toBe(1);
+  });
+
+  it("never returns transactions, balances, the reserve or client data", async () => {
+    const claims = claimsFixture({ scope: [...SHARED_SCOPE, "topClientSharePct"], metrics: { ...claimsFixture().metrics, topClientSharePct: 50 } });
+    const result = runTool(claims, "levelExplanation").result;
+    expect(Object.keys(result).sort()).toEqual(["authorized", "comparedLevel", "factors", "level", "unshared"]);
+    expect(JSON.stringify(result)).not.toMatch(/reserve|balance|saldo|counterparty|amount/i);
+    for (const name of CLIENT_NAMES) expect(JSON.stringify(result)).not.toContain(name);
   });
 });
 

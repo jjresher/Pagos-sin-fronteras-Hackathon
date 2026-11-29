@@ -3,11 +3,18 @@
 import { GoogleGenAI, ThinkingLevel, type Content, type Part } from "@google/genai";
 import type { ToolDeclaration } from "./tools";
 
-// TODO(decisión): confirmar en AI Studio que este es el Flash más reciente habilitado para la clave del equipo.
-export const GEMINI_MODEL = "gemini-3.8-flash";
+// Measured on 2026-11-28 with the team key, on the real chat flow (tools + barrier after the model):
+// gemini-3.5-flash-lite kept 6/6 answers, median 1.6 s and max 2.3 s, and is the cheapest tier.
+// gemini-3.6/3.7/3.8-flash went past the 8 s cut; the 2.5 models refuse function calling on this API.
+export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 /** The demo must not hang on the network: past this, the route answers from the cache or a template. */
 export const MODEL_TIMEOUT_MS = 8000;
+/**
+ * Deadline sent to Gemini with each request. The API rejects anything below 10 s with a 400
+ * ("Minimum allowed deadline is 10s"), so the 8 s cut above is enforced on our side instead.
+ */
+export const PROVIDER_DEADLINE_MS = 10_000;
 /** Rounds of tool calls before giving up; an answer needs one or two. */
 const MAX_TOOL_ROUNDS = 3;
 
@@ -28,11 +35,11 @@ export interface VerifierModel {
 }
 
 export class GeminiVerifierModel implements VerifierModel {
-  readonly name = GEMINI_MODEL;
   private readonly client: GoogleGenAI;
 
-  constructor(apiKey: string) {
-    this.client = new GoogleGenAI({ apiKey, httpOptions: { timeout: MODEL_TIMEOUT_MS } });
+  constructor(apiKey: string, readonly name: string = GEMINI_MODEL) {
+    // One retry at most: past the 8 s cut the route answers from the cache or a template anyway.
+    this.client = new GoogleGenAI({ apiKey, httpOptions: { timeout: PROVIDER_DEADLINE_MS, retryOptions: { attempts: 2 } } });
   }
 
   async answer(request: VerifierModelRequest): Promise<string> {
@@ -45,7 +52,7 @@ export class GeminiVerifierModel implements VerifierModel {
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
       const response = await this.client.models.generateContent({
-        model: GEMINI_MODEL,
+        model: this.name,
         contents,
         config: {
           systemInstruction: request.systemInstruction,

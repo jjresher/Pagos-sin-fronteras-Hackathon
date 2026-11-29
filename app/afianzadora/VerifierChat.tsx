@@ -6,9 +6,10 @@ import { MAX_CHAT_QUESTION_LENGTH } from "@/lib/rules";
 import type { ChatResponse, ChatTraceItem } from "@/lib/types";
 import { postJson } from "@/lib/post-json";
 
-// The two questions of docs/demo-script.md.
+// The questions of docs/demo-script.md; each one is answered from lib/ai/demo-cache.json in DEMO_MODE.
 const SUGGESTED_QUESTIONS = [
   { testId: "suggested-rent", text: "¿Le alcanza para un canon de $2.000.000?" },
+  { testId: "suggested-level", text: "¿Qué explica su nivel?" },
   { testId: "suggested-clients", text: "¿Cuánto le paga cada cliente?" },
 ] as const;
 
