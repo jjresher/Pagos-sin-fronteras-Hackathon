@@ -209,11 +209,16 @@ export async function getReserveOverview(personId: string, simulation: Simulatio
   const rentCOP = next.lastRent.amount;
   const reserve = await simulation.getReserve(personId);
   const remainingCents = reserve?.status === "building" ? Math.max(0, toCents(reserve.targetUSD) - toCents(reserve.savedUSD)) : 0;
+  const plan = { rentCOP, months: reserveMonths(level), targetUSD: reserveTargetUSD(rentCOP, level) };
+  const balanceUSD = getBalances(personId)?.USD ?? 0;
+  // Contributions are capped by the USD balance, so the whole target must fit in it.
+  const targetUSD = reserve && reserve.status !== "released" ? reserve.targetUSD : plan.targetUSD;
   return {
     reserve,
-    plan: { rentCOP, months: reserveMonths(level), targetUSD: reserveTargetUSD(rentCOP, level) },
-    balanceUSD: getBalances(personId)?.USD ?? 0,
+    plan,
+    balanceUSD,
     remainingUSD: remainingCents / 100,
+    shortfallUSD: Math.max(0, toCents(targetUSD) - toCents(balanceUSD)) / 100,
   };
 }
 

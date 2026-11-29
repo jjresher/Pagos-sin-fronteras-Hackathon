@@ -1,0 +1,99 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+
+// Simón's journey reuses María's screens and selectors with his own data. It only changes
+// Simón's simulated state, so it can run in parallel with María's specs.
+
+async function reserveState(request: APIRequestContext): Promise<string> {
+  const response = await request.get("/api/reserves/simon");
+  if (response.status() === 404) return "none";
+  return (await response.json()).status;
+}
+
+async function expectNoMaria(page: Page) {
+  await expect(page.locator("main")).not.toContainText("María");
+  await expect(page.locator("main")).not.toContainText("mariadisena");
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+});
+
+test("Simón enters from the home page and sees his own level and late payments", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("entry-simon").click();
+  await expect(page).toHaveURL(/\/simon$/);
+  await expect(page.getByText("Hola, Simón")).toBeVisible();
+  await expect(page.getByText("$simonmejia")).toBeVisible();
+  await expect(page.getByTestId("display-level")).toHaveText("Bajo");
+  await expect(page.getByTestId("home-reserve-status")).toHaveText("Meta: US$1.500.");
+  await expectNoMaria(page);
+
+  await page.getByTestId("view-huella").click();
+  await expect(page).toHaveURL(/\/simon\/huella$/);
+  await expectNoMaria(page);
+  await page.getByRole("link", { name: /Mi nivel/ }).click();
+  await expect(page).toHaveURL(/\/simon\/nivel$/);
+  await expect(page.getByTestId("display-level")).toHaveText("Bajo");
+  await expect(page.getByTestId("level-on-time")).toHaveText("30 de 36");
+  await expect(page.getByTestId("level-late-note")).toBeVisible();
+  await expectNoMaria(page);
+});
+
+test("Simón's code certifies his own metrics, after consent", async ({ page, request }) => {
+  await page.goto("/simon/compartir");
+  await expectNoMaria(page);
+  await page.getByTestId("btn-continue-scope").click();
+  await expect(page.getByTestId("generate-code")).toBeDisabled();
+  await page.getByTestId("share-consent").check();
+  await page.getByTestId("generate-code").click();
+  const code = (await page.getByTestId("display-access-code").innerText()).trim();
+  expect(code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+
+  const opened = await (await request.post("/api/certificates/open", { data: { accessCode: code } })).json();
+  expect(opened.valid).toBe(true);
+  expect(opened.claims).toMatchObject({ sub: "simon", name: "Simón", metrics: { level: "low", onTimePayments: { total: 36, onTime: 30 } } });
+});
+
+test("Simón can start his reserve but his balance cannot complete or lock it", async ({ page, request }) => {
+  await page.goto("/simon/reserva");
+  await expectNoMaria(page);
+  await expect(page.getByTestId("reserve-status")).toHaveText("Sin reserva");
+  await expect(page.getByTestId("reserve-target")).toHaveText("US$1.500");
+  await expect(page.getByTestId("reserve-shortfall")).toContainText("te faltan US$1.200");
+
+  // Cancelling sends nothing.
+  await page.getByTestId("start-reserve").click();
+  await page.getByTestId("cancel-operation").click();
+  expect(await reserveState(request)).toBe("none");
+
+  await page.getByTestId("start-reserve").click();
+  await page.getByTestId("confirm-reserve").click();
+  await expect(page.getByTestId("reserve-status")).toHaveText("En construcción");
+  await expect(page.getByTestId("reserve-shortfall")).toBeVisible();
+
+  // Completing asks the API for the whole target, which rejects it: the panel keeps its error.
+  await page.getByTestId("start-contribute").click();
+  await page.getByTestId("confirm-contribute").click();
+  await expect(page.getByTestId("confirm-panel").getByTestId("operation-error")).toHaveText("No tienes saldo suficiente en dólares.");
+  await page.getByTestId("cancel-operation").click();
+  await expect(page.getByTestId("reserve-saved")).toHaveText("US$0");
+  await expect(page.getByTestId("start-lock")).toHaveCount(0);
+  expect(await reserveState(request)).toBe("building");
+});
+
+test("Simón pays his rent after confirming, and his history adds an on-time payment", async ({ page }) => {
+  await page.goto("/simon/arriendo");
+  await expectNoMaria(page);
+  await expect(page.getByTestId("rent-on-time")).toHaveText("30 de 36");
+  await page.getByTestId("start-rent").click();
+  await page.getByTestId("cancel-operation").click();
+  await page.getByTestId("start-rent").click();
+  await page.getByTestId("confirm-rent").click();
+  await expect(page.getByTestId("rent-status")).toHaveText("Pago enviado por Bre-B");
+  await expect(page.getByTestId("rent-on-time")).toHaveText("31 de 37");
+});
+
+test("any other profile is a 404", async ({ page }) => {
+  const response = await page.goto("/andres");
+  expect(response?.status()).toBe(404);
+});

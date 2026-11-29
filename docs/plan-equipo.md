@@ -7,7 +7,7 @@ Entrega en HackRadar: **domingo 29 de noviembre, 12:00 m.** Entregar antes de la
 | Persona | Parte | Carpetas |
 | --- | --- | --- |
 | A | Datos, métricas, certificado, API | `lib/`, `app/api/`, `scripts/` |
-| B | App de María | `app/maria/`, `components/` |
+| B | App de María y Simón | `app/[persona]/`, `components/` |
 | C | Portal de la afianzadora e IA | `app/afianzadora/`, `lib/ai/`, `app/api/chat/` |
 
 A va primero: sube `lib/types.ts` y los mocks de las rutas para desbloquear a B y C.

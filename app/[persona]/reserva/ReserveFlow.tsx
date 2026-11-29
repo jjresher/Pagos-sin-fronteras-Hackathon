@@ -36,7 +36,7 @@ export default function ReserveFlow({ overview, personId }: { overview: ReserveO
   const [notice, setNotice] = useState<string | null>(null);
 
   const stage = stageOf(overview);
-  const { plan, balanceUSD, remainingUSD } = overview;
+  const { plan, balanceUSD, remainingUSD, shortfallUSD } = overview;
   const reserve = stage === "none" ? null : overview.reserve;
   const busy = pending || refreshing;
 
@@ -93,6 +93,12 @@ export default function ReserveFlow({ overview, personId }: { overview: ReserveO
           {reserve && <SummaryRow label="Apartado" value={formatUSD(reserve.savedUSD)} testId="reserve-saved" />}
           <SummaryRow label="Tu saldo en dólares" value={formatUSD(balanceUSD)} />
         </dl>
+        {(stage === "none" || stage === "building") && shortfallUSD > 0 && (
+          <p data-testid="reserve-shortfall" className="rounded-xl bg-[#3a3320] px-4 py-3 text-sm leading-6 text-[#f3dfa2]">
+            Tu saldo en dólares ({formatUSD(balanceUSD)}) todavía no alcanza para la meta de {formatUSD(reserve?.targetUSD ?? plan.targetUSD)}: te faltan {formatUSD(shortfallUSD)}.
+            Puedes crear la reserva y completarla cuando recibas más pagos; mientras tanto no se puede bloquear.
+          </p>
+        )}
         {notice && <ErrorNotice>{notice}</ErrorNotice>}
         {refreshing && <p role="status" className="text-sm text-[#b8c2bc]">Actualizando tu reserva…</p>}
       </SurfaceCard>
@@ -133,7 +139,7 @@ export default function ReserveFlow({ overview, personId }: { overview: ReserveO
       {stage === "locked" && (
         <SurfaceCard dark className="flex flex-col gap-4">
           <p className="text-sm leading-6 text-[#d5ddd8]">La afianzadora ya puede ver tu reserva bloqueada al emitir la fianza.</p>
-          <ActionLink href="/maria/huella" dark variant="secondary">Volver a Mi Huella</ActionLink>
+          <ActionLink href={`/${personId}/huella`} dark variant="secondary">Volver a Mi Huella</ActionLink>
         </SurfaceCard>
       )}
     </>

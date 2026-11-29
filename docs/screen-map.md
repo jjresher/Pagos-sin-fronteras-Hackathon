@@ -13,12 +13,14 @@ Este mapa asigna los ocho pasos de `demo-script.md` a una superficie y a un esta
 | 7. Arriendo | `/maria/arriendo`, resumen → confirmación → pagado (o «Estás al día») | `maria-rent`, luego `start-rent` → `confirm-rent`; `cancel-operation`; estado en `rent-status`, historial en `rent-on-time` | Medio Bre-B, canon de API y un mes adicional en el historial (36 de 36 → 37 de 37). Cancelar no muta. |
 | 8. Reuso | `/afianzadora`, código ya usado | `open-certificate` | Rechazo explícito «código ya usado» sin claims. |
 
+**Simón (`/simon`):** recorre las mismas pantallas y `data-testid` que María, con sus datos: nivel Bajo y 30 de 36 pagos a tiempo en `/simon/nivel` (`level-on-time`, `level-late-note`), certificado con `sub: "simon"`, y en `/simon/reserva` la explicación `reserve-shortfall` («te faltan US$1.200») antes de intentar. Puede crear la reserva; «Completar reserva» muestra el error de la API (`insufficient_balance`) y nunca llega a bloquear. Se entra desde `/` con `entry-simon`. Las vistas viven en `app/[persona]/` y los perfiles en `app/[persona]/profiles.ts`; otro segmento da 404.
+
 ## Componentes base y adaptación
 
 - `SurfaceCard`: agrupa información de un solo paso. Variante oscura en María y clara en afianzadora.
 - `ActionButton` y `ActionLink`: altura mínima de 44 px, foco visible, estado deshabilitado, variantes principal y secundaria.
 - `ConfirmPanel`: resumen de una operación con plata, aviso de simulación, error con «Reintentar», y botones confirmar/cancelar. Nada se envía hasta confirmar; cancelar solo cierra el panel.
-- `MariaScreen` y `SummaryRow`: marco de las pantallas internas de María (regreso, título, pie) y filas etiqueta/valor de los resúmenes.
+- `PersonaScreen` y `SummaryRow`: marco de las pantallas internas de María y Simón (regreso, título, pie) y filas etiqueta/valor de los resúmenes.
 - `DemoFooter`: aviso fijo «Concepto para Belo · Hackathon 30X · datos simulados» en ambas apps.
 - `/maria`: móvil primero a 390 px, fondo casi negro, tarjetas carbón y verde en acciones. Las futuras pantallas internas usarán encabezado con regreso, secciones agrupadas y espacio para la barra inferior sin tapar controles.
 - `/afianzadora`: escritorio primero, solicitud y código en columna principal; preguntas y fianza en la secundaria. En móvil se apilan.

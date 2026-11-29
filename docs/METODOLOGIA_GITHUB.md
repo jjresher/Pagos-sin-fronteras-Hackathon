@@ -136,7 +136,7 @@ Prefijos en los comentarios: `bloqueante:` (hay que arreglarlo antes de fusionar
 | Cambio | Checks antes del PR |
 | --- | --- |
 | Dominio, API o IA (`lib/`, `app/api/`) | `npm run lint && npm test` |
-| Pantallas (`app/maria/`, `app/afianzadora/`) | `npm run lint && npm test && npm run e2e` |
+| Pantallas (`app/[persona]/`, `app/afianzadora/`) | `npm run lint && npm test && npm run e2e` |
 | Solo documentación | `git diff --check` y revisar que rutas y comandos existan |
 
 El CI corre todo esto en cada PR. Nunca afirmar que un check pasó si no se ejecutó.

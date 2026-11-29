@@ -58,7 +58,7 @@ export default function RentFlow({ overview, personId }: { overview: RentOvervie
           <SummaryRow label="Pagos a tiempo" value={onTimeLabel(metrics.onTimePayments)} testId="rent-on-time" />
         </dl>
         <p className="text-sm leading-6 text-[#d5ddd8]">Tu historial suma un mes más. El próximo certificado que compartas ya lo incluye.</p>
-        <ActionLink href="/maria/huella" dark variant="secondary">Volver a Mi Huella</ActionLink>
+        <ActionLink href={`/${personId}/huella`} dark variant="secondary">Volver a Mi Huella</ActionLink>
       </SurfaceCard>
     );
   }
@@ -101,7 +101,7 @@ export default function RentFlow({ overview, personId }: { overview: RentOvervie
       {!confirming && overview.payable && (
         <ActionButton testId="start-rent" dark disabled={pending || refreshing} onClick={() => { setNotice(null); setConfirming(true); }}>Pagar arriendo</ActionButton>
       )}
-      {!overview.payable && <ActionLink href="/maria/huella" dark variant="secondary">Volver a Mi Huella</ActionLink>}
+      {!overview.payable && <ActionLink href={`/${personId}/huella`} dark variant="secondary">Volver a Mi Huella</ActionLink>}
     </>
   );
 }
