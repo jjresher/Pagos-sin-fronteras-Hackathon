@@ -81,7 +81,7 @@ export default function VerifierChat({ certificate }: { certificate: { jti: stri
         ref={logRef}
         role="log"
         aria-label="Conversación con Belo"
-        className="flex max-h-[26rem] min-h-[12rem] flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-[#e1e8e3] bg-white p-3"
+        className="flex max-h-[26rem] min-h-[12rem] lg:max-h-[38rem] lg:min-h-[22rem] flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-[#e1e8e3] bg-white p-3"
       >
         <p className={BELO_BUBBLE}>
           <span className="sr-only">Belo: </span>
