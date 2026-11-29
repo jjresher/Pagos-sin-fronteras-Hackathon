@@ -1,6 +1,6 @@
 // Insurer-side summary of an open certificate. It reads only the signed, in-scope claims:
 // never the person's history, balances or reserve.
-import { HIGH_LEVEL_MIN_ON_TIME_RATE, MEDIUM_LEVEL_MIN_ON_TIME_RATE, onTimeRate } from "./rules";
+import { HIGH_LEVEL_MIN_ON_TIME_PCT, meetsOnTimePct, MEDIUM_LEVEL_MIN_ON_TIME_PCT, progressPct } from "./rules";
 import type { CertificateClaims, Level, Metrics } from "./types";
 
 export interface OnTimeEvidence {
@@ -25,9 +25,10 @@ export interface CertificateEvidence {
   contextKeys: Array<keyof Metrics>;
 }
 
-const NEXT_LEVEL_ON_TIME: Readonly<Record<Level, { nextLevel: Exclude<Level, "low">; minRate: number } | null>> = {
-  low: { nextLevel: "medium", minRate: MEDIUM_LEVEL_MIN_ON_TIME_RATE },
-  medium: { nextLevel: "high", minRate: HIGH_LEVEL_MIN_ON_TIME_RATE },
+// Same thresholds and comparison as `determineLevel` in lib/rules.ts.
+const NEXT_LEVEL_ON_TIME: Readonly<Record<Level, OnTimeGap | null>> = {
+  low: { nextLevel: "medium", minPercent: MEDIUM_LEVEL_MIN_ON_TIME_PCT },
+  medium: { nextLevel: "high", minPercent: HIGH_LEVEL_MIN_ON_TIME_PCT },
   high: null,
 };
 
@@ -35,11 +36,10 @@ export function summarizeEvidence(claims: Pick<CertificateClaims, "scope" | "met
   const authorized = (key: keyof Metrics) => claims.scope.includes(key) && claims.metrics[key] !== undefined;
   const level = authorized("level") ? claims.metrics.level! : null;
   const payments = authorized("onTimePayments") ? claims.metrics.onTimePayments! : null;
-  const rate = payments ? onTimeRate(payments.onTime, payments.total) : null;
-  const onTime = payments && rate !== null ? { onTime: payments.onTime, total: payments.total, percent: Math.floor(rate * 100) } : null;
+  const onTime = payments ? { onTime: payments.onTime, total: payments.total, percent: progressPct(payments.onTime, payments.total) } : null;
 
   const next = level ? NEXT_LEVEL_ON_TIME[level] : null;
-  const onTimeGap = next && rate !== null && rate < next.minRate ? { nextLevel: next.nextLevel, minPercent: Math.round(next.minRate * 100) } : null;
+  const onTimeGap = next && payments && !meetsOnTimePct(payments.onTime, payments.total, next.minPercent) ? next : null;
 
   const contextKeys = [...new Set(claims.scope)].filter((key) => key !== "level" && key !== "onTimePayments" && authorized(key));
   return { level, onTime, onTimeGap, contextKeys };

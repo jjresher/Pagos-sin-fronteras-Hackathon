@@ -3,7 +3,7 @@ import { calculateMetrics } from "../../lib/metrics";
 import { getTransactions } from "../../lib/data/source";
 import { pickMetrics } from "../../lib/certificate";
 import { summarizeEvidence } from "../../lib/evidence";
-import { DEMO_AS_OF, determineLevel, MEDIUM_LEVEL_MIN_ON_TIME_RATE } from "../../lib/rules";
+import { DEMO_AS_OF, determineLevel, meetsOnTimePct, MEDIUM_LEVEL_MIN_ON_TIME_PCT } from "../../lib/rules";
 import type { Metrics } from "../../lib/types";
 
 const DEFAULT_SCOPE: Array<keyof Metrics> = ["level", "monthlyIncomeRangeCOP", "historyMonths", "onTimePayments"];
@@ -25,7 +25,7 @@ describe("certificate evidence summary", () => {
     const evidence = summarizeEvidence(claimsFor("simon", DEFAULT_SCOPE));
     expect(evidence.level).toBe("low");
     expect(evidence.onTime).toEqual({ onTime: 30, total: 36, percent: 83 });
-    expect(30 / 36).toBeLessThan(MEDIUM_LEVEL_MIN_ON_TIME_RATE);
+    expect(meetsOnTimePct(30, 36, MEDIUM_LEVEL_MIN_ON_TIME_PCT)).toBe(false);
     expect(evidence.onTimeGap).toEqual({ nextLevel: "medium", minPercent: 85 });
   });
 

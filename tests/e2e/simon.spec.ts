@@ -36,9 +36,14 @@ test("Simón enters from the home page and sees his own level and late payments"
   await expect(page.getByTestId("display-level")).toHaveText("Bajo");
   await expect(page.getByTestId("level-on-time")).toHaveText("30 de 36");
   await expect(page.getByTestId("level-late-note")).toBeVisible();
+  // The level is explained with the rule threshold and tied to the reserve size, not as a rejection.
+  await expect(page.getByTestId("level-on-time-pct")).toHaveText("30 de 36 pagos a tiempo (83 %)");
+  await expect(page.getByTestId("level-on-time-bar")).toHaveAttribute("aria-valuenow", "83");
+  await expect(page.getByTestId("level-explanation")).toContainText("Para el nivel medio se necesita al menos el 85 % de pagos a tiempo (tienes 83 %)");
+  await expect(page.getByTestId("level-reserve")).toContainText("tu reserva es de 3 cánones; con nivel medio sería de 2 cánones");
+  await expect(page.locator("main")).not.toContainText("rechazad");
   await expectNoMaria(page);
 });
-
 test("Simón's code certifies his own metrics, after consent", async ({ page, request }) => {
   await page.goto("/simon/compartir");
   await expectNoMaria(page);
@@ -131,7 +136,7 @@ test("a certificate without on-time payments shows no proportion and derives no 
   }
 });
 
-test("Simón can start his reserve but his balance cannot complete or lock it", async ({ page, request }) => {
+test("Simón sets aside his whole balance after confirming, but cannot complete or lock his reserve", async ({ page, request }) => {
   await page.goto("/simon/reserva");
   await expectNoMaria(page);
   await expect(page.getByTestId("reserve-status")).toHaveText("Sin reserva");
@@ -146,28 +151,49 @@ test("Simón can start his reserve but his balance cannot complete or lock it", 
   await page.getByTestId("start-reserve").click();
   await page.getByTestId("confirm-reserve").click();
   await expect(page.getByTestId("reserve-status")).toHaveText("En construcción");
-  await expect(page.getByTestId("reserve-shortfall")).toBeVisible();
+  await expect(page.getByTestId("reserve-shortfall")).toContainText("Hoy puedes apartar US$300");
+  await expect(page.getByTestId("reserve-progress")).toHaveText("US$0 de US$1.500");
 
-  // Completing asks the API for the whole target, which rejects it: the panel keeps its error.
+  // The offer is what his balance allows, never the whole target; cancelling sends nothing.
+  await expect(page.getByTestId("start-contribute")).toHaveText("Apartar US$300");
   await page.getByTestId("start-contribute").click();
-  await page.getByTestId("confirm-contribute").click();
-  await expect(page.getByTestId("confirm-panel").getByTestId("operation-error")).toHaveText("No tienes saldo suficiente en dólares.");
   await page.getByTestId("cancel-operation").click();
   await expect(page.getByTestId("reserve-saved")).toHaveText("US$0");
+  await page.getByTestId("start-contribute").click();
+  await expect(page.getByTestId("confirm-panel")).toContainText("no se podrá bloquear hasta completar la meta de US$1.500");
+  await page.getByTestId("confirm-contribute").click();
+  await expect(page.getByTestId("reserve-saved")).toHaveText("US$300");
+  await expect(page.getByTestId("reserve-status")).toHaveText("En construcción");
+  await expect(page.getByTestId("reserve-progress")).toHaveText("US$300 de US$1.500");
+  await expect(page.getByTestId("reserve-remaining")).toHaveText("faltan US$1.200");
+  await expect(page.getByTestId("reserve-shortfall")).toContainText("cuando recibas más pagos");
+  await expect(page.getByTestId("operation-error")).toHaveCount(0);
+  // Nothing left to set aside: no contribution that would fail, and no lock.
+  await expect(page.getByTestId("start-contribute")).toHaveCount(0);
   await expect(page.getByTestId("start-lock")).toHaveCount(0);
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 390);
   expect(await reserveState(request)).toBe("building");
+  expect(await (await request.get("/api/reserves/simon")).json()).toMatchObject({ savedUSD: 300, targetUSD: 1500 });
 });
 
-test("Simón pays his rent after confirming, and his history adds an on-time payment", async ({ page }) => {
+test("Simón sees he lacks pesos for the rent and cannot pay it, not even with a direct request", async ({ page, request }) => {
   await page.goto("/simon/arriendo");
   await expectNoMaria(page);
+  await expect(page.getByTestId("rent-status")).toHaveText("$2.000.000");
   await expect(page.getByTestId("rent-on-time")).toHaveText("30 de 36");
-  await page.getByTestId("start-rent").click();
-  await page.getByTestId("cancel-operation").click();
-  await page.getByTestId("start-rent").click();
-  await page.getByTestId("confirm-rent").click();
-  await expect(page.getByTestId("rent-status")).toHaveText("Pago enviado por Bre-B");
-  await expect(page.getByTestId("rent-on-time")).toHaveText("31 de 37");
+  await expect(page.getByTestId("rent-balance-cop")).toHaveText("$500.000");
+  await expect(page.getByTestId("rent-shortfall")).toContainText("te faltan $1.500.000");
+  await expect(page.getByTestId("start-rent")).toHaveCount(0);
+
+  const metricsBefore = await (await request.get("/api/persons/simon/metrics")).json();
+  const response = await request.post("/api/rent/pay", { data: { personId: "simon" } });
+  expect(response.status()).toBe(409);
+  expect(await response.json()).toEqual({ error: { code: "insufficient_cop_balance", message: "No tienes saldo suficiente en pesos para pagar el arriendo." } });
+  expect(await (await request.get("/api/persons/simon/metrics")).json()).toEqual(metricsBefore);
+
+  await page.reload();
+  await expect(page.getByTestId("rent-on-time")).toHaveText("30 de 36");
+  await expect(page.getByTestId("rent-balance-cop")).toHaveText("$500.000");
 });
 
 test("any other profile is a 404", async ({ page }) => {

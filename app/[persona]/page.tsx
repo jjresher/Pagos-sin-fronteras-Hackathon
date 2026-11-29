@@ -23,6 +23,7 @@ function reserveSummary(overview: ReserveOverview | ApiError) {
 function rentSummary(overview: RentOverview | ApiError) {
   if ("error" in overview) return { text: overview.error.message, action: "Ver arriendo" };
   if (!overview.payable) return { text: `Estás al día. La próxima cuota vence el ${formatDate(overview.dueDate)}.`, action: "Ver arriendo" };
+  if (overview.shortfallCOP > 0) return { text: `${formatCOP(overview.amountCOP)} por Bre-B. Te faltan ${formatCOP(overview.shortfallCOP)} en pesos.`, action: "Ver arriendo" };
   return { text: `${formatCOP(overview.amountCOP)} por Bre-B, vence el ${formatDate(overview.dueDate)}.`, action: "Pagar arriendo" };
 }
 

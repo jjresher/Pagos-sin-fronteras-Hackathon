@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { balanceBreakdown } from "../../lib/balance";
+import { balanceBreakdown, copBalanceAfterPayments, copShortfall } from "../../lib/balance";
 import type { Reserve } from "../../lib/types";
+
+describe("simulated COP balance", () => {
+  const rent = { direction: "out" as const, amount: 2000000, currency: "COP" as const };
+
+  it("discounts each simulated COP outflow once and ignores other currencies or inflows", () => {
+    expect(copBalanceAfterPayments(2000000, [])).toBe(2000000);
+    expect(copBalanceAfterPayments(2000000, [rent])).toBe(0);
+    expect(copBalanceAfterPayments(2000000, [{ ...rent, currency: "USD" }, { ...rent, direction: "in" }])).toBe(2000000);
+    expect(copBalanceAfterPayments(500000, [rent])).toBe(0);
+  });
+
+  it("says what is missing to pay: Simón lacks $1.500.000, María nothing", () => {
+    expect(copShortfall(500000, 2000000)).toBe(1500000);
+    expect(copShortfall(2000000, 2000000)).toBe(0);
+    expect(copShortfall(3000000, 2000000)).toBe(0);
+  });
+});
 
 const reserve = (status: Reserve["status"], savedUSD: number) => ({ status, savedUSD });
 

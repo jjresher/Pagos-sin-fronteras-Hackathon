@@ -13,7 +13,7 @@ import {
   getSimulationStore, MemoryCertificateStore, MemorySimulationStore, UpstashCertificateStore,
   UpstashSimulationStore, type SimulationStore,
 } from "../../lib/store";
-import type { Bond, CertificateCreateResponse, Metrics, RentPayResponse, Reserve } from "../../lib/types";
+import type { Bond, CertificateCreateResponse, Metrics, RentPayResponse, Reserve, ReserveOverview } from "../../lib/types";
 import { fakeRedis } from "./fake-redis";
 
 const NOW = Date.parse("2026-11-28T12:00:00.000Z");
@@ -262,6 +262,64 @@ describe("rent payment", () => {
     expect(await getPersonMetrics("maria", deps.simulation)).toEqual(metrics);
   });
 
+  it("María pays with her pesos even with her dollars locked, and ends at $0 COP", async () => {
+    const deps = makeDeps();
+    await lockMariaReserve(deps);
+    const result = await payRent({ personId: "maria" }, deps);
+    expect(result.status).toBe(201);
+    expect((result.body as RentPayResponse).balanceCOP).toBe(0);
+    expect(await getRentOverview("maria", deps.simulation)).toMatchObject({ balanceCOP: 0, shortfallCOP: 0, payable: false });
+    // Dollars and the reserve stay as they were; the seed does not change.
+    expect(await getBalanceBreakdown("maria", deps.simulation)).toEqual({ totalUSD: 500, setAsideUSD: 0, lockedUSD: 500, availableUSD: 0 });
+    expect(((await getReserve("maria", deps)).body as Reserve)).toMatchObject({ status: "locked", savedUSD: 500 });
+    expect(getBalances("maria")).toEqual({ USD: 500, COP: RENT });
+  });
+
+  it("Simón lacks $1.500.000 COP: 409 insufficient_cop_balance, no new transaction, same metrics", async () => {
+    const deps = makeDeps();
+    const before = await getPersonMetrics("simon", deps.simulation);
+    const historyBefore = await getHistory("simon", deps.simulation);
+    expect(await getRentOverview("simon", deps.simulation)).toMatchObject({ payable: true, balanceCOP: 500000, shortfallCOP: 1500000 });
+
+    expect(await payRent({ personId: "simon" }, deps)).toEqual({
+      status: 409, body: { error: { code: "insufficient_cop_balance", message: "No tienes saldo suficiente en pesos para pagar el arriendo." } },
+    });
+    expect(await getHistory("simon", deps.simulation)).toEqual(historyBefore);
+    expect(await deps.simulation.listPayments("simon")).toEqual([]);
+    expect(await getPersonMetrics("simon", deps.simulation)).toEqual(before);
+    expect(await getRentOverview("simon", deps.simulation)).toMatchObject({ payable: true, balanceCOP: 500000, shortfallCOP: 1500000 });
+  });
+
+  it.each([
+    ["memory", () => new MemorySimulationStore()],
+    ["Upstash", () => new UpstashSimulationStore(fakeRedis())],
+  ] as const)("concurrent payments discount the COP balance once (%s)", async (_name, makeStore) => {
+    const deps = makeDeps({ simulation: makeStore() });
+    const results = await Promise.all(Array.from({ length: 5 }, () => payRent({ personId: "maria" }, deps)));
+    expect(results.filter((result) => result.status === 201)).toHaveLength(1);
+    expect(results.filter((result) => result.status === 409)).toHaveLength(4);
+    expect(await deps.simulation.listPayments("maria")).toHaveLength(1);
+    expect(await getRentOverview("maria", deps.simulation)).toMatchObject({ balanceCOP: 0 });
+  });
+
+  it("the store refuses a payment that would spend more pesos than the limit, atomically", async () => {
+    for (const store of [new MemorySimulationStore(), new UpstashSimulationStore(fakeRedis())]) {
+      const rent = (dueDate: string) => ({
+        id: `x-${dueDate}`, personId: "x", date: DEMO_AS_OF, direction: "out" as const, amount: RENT, currency: "COP" as const,
+        channel: "BRE_B" as const, counterparty: "Inmobiliaria", category: "rent" as const, dueDate,
+      });
+      // Two different installments race for the same $2.000.000: only one fits.
+      const dueDates = ["2026-12-05", "2027-01-05"];
+      const results = await Promise.all(dueDates.map((dueDate) => store.addRentPayment(rent(dueDate), RENT)));
+      expect([...results].sort()).toEqual(["added", "insufficient_funds"]);
+      expect(await store.listPayments("x")).toHaveLength(1);
+      // The refused installment was not marked as paid: with enough pesos it goes through.
+      const refused = dueDates[results.indexOf("insufficient_funds")];
+      expect(await store.addRentPayment(rent(refused), RENT * 2)).toBe("added");
+      expect(await store.addRentPayment(rent(refused), RENT * 3)).toBe("already_paid");
+    }
+  });
+
   it("is reflected in a certificate generated afterwards", async () => {
     const deps = makeDeps();
     await payRent({ personId: "maria" }, deps);
@@ -293,39 +351,52 @@ describe("María's screen overviews", () => {
   it("plans María's reserve from her current rent and level, and tracks what is missing", async () => {
     const deps = makeDeps();
     expect(await getReserveOverview("maria", deps.simulation)).toEqual({
-      reserve: null, plan: { rentCOP: RENT, months: 1, targetUSD: 500 }, balanceUSD: 500, remainingUSD: 0, shortfallUSD: 0,
+      reserve: null, plan: { rentCOP: RENT, months: 1, targetUSD: 500 }, balanceUSD: 500, remainingUSD: 0, shortfallUSD: 0, contributableUSD: 0,
     });
 
     await reserveAction(deps, "create", { rentCOP: RENT });
-    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { status: "building", savedUSD: 0 }, remainingUSD: 500 });
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { status: "building", savedUSD: 0 }, remainingUSD: 500, contributableUSD: 500 });
     await reserveAction(deps, "contribute", { amountUSD: 120.1 });
-    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ remainingUSD: 379.9 });
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ remainingUSD: 379.9, contributableUSD: 379.9 });
     await reserveAction(deps, "contribute", { amountUSD: 379.9 });
-    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { savedUSD: 500 }, remainingUSD: 0 });
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { savedUSD: 500 }, remainingUSD: 0, contributableUSD: 0 });
     await reserveAction(deps, "lock");
-    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { status: "locked" }, remainingUSD: 0 });
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { status: "locked" }, remainingUSD: 0, contributableUSD: 0 });
+  });
+
+  it("offers exactly what the contribute rule accepts, so the offered amount never fails", async () => {
+    const deps = makeDeps();
+    await reserveAction(deps, "create", { rentCOP: RENT }, "simon");
+    const { contributableUSD } = await getReserveOverview("simon", deps.simulation) as ReserveOverview;
+    // One cent more than the offer breaks the balance cap; the offer itself goes through.
+    expect(await reserveAction(deps, "contribute", { amountUSD: contributableUSD + 0.01 }, "simon")).toMatchObject({ status: 400, body: { error: { code: "insufficient_balance" } } });
+    expect((await reserveAction(deps, "contribute", { amountUSD: contributableUSD }, "simon")).status).toBe(200);
+    expect(await reserveAction(deps, "contribute", { amountUSD: 0.01 }, "simon")).toMatchObject({ status: 400, body: { error: { code: "insufficient_balance" } } });
+    expect(await reserveAction(deps, "contribute", { amountUSD: 1500 }, "simon")).toMatchObject({ status: 400, body: { error: { code: "exceeds_target" } } });
   });
 
   it("sizes Simón's plan by his low level, above his USD balance", async () => {
     const deps = makeDeps();
     expect(await getReserveOverview("simon", deps.simulation)).toEqual({
-      reserve: null, plan: { rentCOP: RENT, months: 3, targetUSD: 1500 }, balanceUSD: 300, remainingUSD: 0, shortfallUSD: 1200,
+      reserve: null, plan: { rentCOP: RENT, months: 3, targetUSD: 1500 }, balanceUSD: 300, remainingUSD: 0, shortfallUSD: 1200, contributableUSD: 0,
     });
     await reserveAction(deps, "create", { rentCOP: RENT }, "simon");
+    expect(await getReserveOverview("simon", deps.simulation)).toMatchObject({ reserve: { savedUSD: 0 }, remainingUSD: 1500, contributableUSD: 300 });
     await reserveAction(deps, "contribute", { amountUSD: 300 }, "simon");
-    expect(await getReserveOverview("simon", deps.simulation)).toMatchObject({ reserve: { savedUSD: 300 }, remainingUSD: 1200, shortfallUSD: 1200 });
+    expect(await getReserveOverview("simon", deps.simulation)).toMatchObject({ reserve: { savedUSD: 300 }, remainingUSD: 1200, shortfallUSD: 1200, contributableUSD: 0 });
+    expect(await reserveAction(deps, "lock", {}, "simon")).toMatchObject({ status: 409, body: { error: { code: "reserve_incomplete" } } });
   });
 
   it("shows the next rent installment and switches to up to date after paying", async () => {
     const deps = makeDeps();
     expect(await getRentOverview("maria", deps.simulation)).toEqual({
       amountCOP: RENT, counterparty: "Inmobiliaria", channel: "BRE_B", dueDate: "2026-12-05", payable: true,
-      onTimePayments: { total: 36, onTime: 36 },
+      onTimePayments: { total: 36, onTime: 36 }, balanceCOP: RENT, shortfallCOP: 0,
     });
     await payRent({ personId: "maria" }, deps);
     expect(await getRentOverview("maria", deps.simulation)).toEqual({
       amountCOP: RENT, counterparty: "Inmobiliaria", channel: "BRE_B", dueDate: "2027-01-05", payable: false,
-      onTimePayments: { total: 37, onTime: 37 },
+      onTimePayments: { total: 37, onTime: 37 }, balanceCOP: 0, shortfallCOP: 0,
     });
   });
 

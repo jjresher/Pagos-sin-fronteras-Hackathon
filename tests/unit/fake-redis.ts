@@ -18,6 +18,16 @@ class FakeRedis {
     return this.data.has(key) ? 1 : 0;
   }
 
+  async incrby(key: string, increment: number): Promise<number> {
+    const value = Number(this.data.get(key) ?? 0) + increment;
+    this.data.set(key, value);
+    return value;
+  }
+
+  async decrby(key: string, decrement: number): Promise<number> {
+    return this.incrby(key, -decrement);
+  }
+
   async rpush(key: string, value: unknown): Promise<number> {
     const list = (this.data.get(key) as unknown[] | undefined) ?? [];
     list.push(structuredClone(value));
