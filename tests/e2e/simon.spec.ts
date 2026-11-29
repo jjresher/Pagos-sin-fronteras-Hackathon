@@ -54,6 +54,37 @@ test("Simón's code certifies his own metrics, after consent", async ({ page, re
   expect(opened.claims).toMatchObject({ sub: "simon", name: "Simón", metrics: { level: "low", onTimePayments: { total: 36, onTime: 30 } } });
 });
 
+test("the insurer sees Simón's authorized data and his bond stays pending without a locked reserve", async ({ browser, page }) => {
+  await page.goto("/simon/compartir");
+  await page.getByTestId("btn-continue-scope").click();
+  await page.getByTestId("share-consent").check();
+  await page.getByTestId("generate-code").click();
+  const code = (await page.getByTestId("display-access-code").innerText()).trim();
+
+  const insurer = await browser.newPage();
+  await insurer.goto("/afianzadora");
+  await expect(insurer.getByTestId("application-title")).toHaveText("Solicitud de arriendo sin codeudor");
+  await expect(insurer.locator("main")).not.toContainText("María");
+  await insurer.getByTestId("access-code").fill(code);
+  await insurer.getByTestId("open-certificate").click();
+  const certificate = insurer.getByTestId("certificate-valid");
+  await expect(certificate).toContainText("Simón");
+  await expect(certificate).toContainText("Nivel: Bajo");
+  await expect(certificate).toContainText("Pagos a tiempo: 30 de 36");
+  await expect(certificate).not.toContainText("Saldo mínimo");
+  await expect(certificate).not.toContainText("Concentración");
+  await expect(insurer.getByTestId("application-title")).toHaveText("Solicitud de Simón");
+
+  // Simón can never lock his reserve with his balance, so the API answers 409 reserve_not_locked.
+  await insurer.getByTestId("issue-bond").click();
+  await insurer.getByTestId("confirm-bond").click();
+  const pending = insurer.getByTestId("bond-pending");
+  await expect(pending).toContainText("Pendiente: falta completar y bloquear la reserva");
+  await expect(pending).toContainText("Simón");
+  await expect(insurer.getByTestId("bond-issued")).toHaveCount(0);
+  for (const forbidden of ["María", "rechaz", "tarde", "atras"]) await expect(insurer.locator("main")).not.toContainText(forbidden);
+});
+
 test("Simón can start his reserve but his balance cannot complete or lock it", async ({ page, request }) => {
   await page.goto("/simon/reserva");
   await expectNoMaria(page);
