@@ -33,6 +33,16 @@ test("Huella opens each section and returns to the hub at mobile width", async (
   await expect(page).toHaveURL(/\/maria\/huella$/);
 });
 
+test("María's level reads as high with every payment on time", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/maria/nivel");
+  await expect(page.getByTestId("level-on-time-pct")).toHaveText("36 de 36 pagos a tiempo (100 %)");
+  await expect(page.getByTestId("level-on-time-bar")).toHaveAttribute("aria-valuenow", "100");
+  await expect(page.getByTestId("level-explanation")).toContainText("Cumples el 95 % de pagos a tiempo");
+  await expect(page.getByTestId("level-reserve")).toHaveText("Con nivel alto, tu reserva es de 1 canon.");
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 390);
+});
+
 test("Maria stays in a centered phone frame on wide screens", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/maria");

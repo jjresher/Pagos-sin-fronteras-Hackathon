@@ -229,7 +229,7 @@ export async function getBalanceBreakdown(personId: string, simulation: Simulati
 }
 
 /**
- * What María's reserve screen shows before she confirms an operation. Read-only.
+ * What the reserve screen shows before she confirms an operation. Read-only.
  * The rent is fixed to the demo's new lease (the same as the last rent paid), so the
  * reserve matches the bond; the person cannot edit it.
  */
@@ -244,6 +244,8 @@ export async function getReserveOverview(personId: string, simulation: Simulatio
   const remainingCents = reserve?.status === "building" ? Math.max(0, toCents(reserve.targetUSD) - toCents(reserve.savedUSD)) : 0;
   const plan = { rentCOP, months: reserveMonths(level), targetUSD: reserveTargetUSD(rentCOP, level) };
   const balanceUSD = getBalances(personId)?.USD ?? 0;
+  // The same caps as `contribute`: never past the target nor past the USD balance not set aside yet.
+  const freeCents = reserve?.status === "building" ? Math.max(0, toCents(balanceUSD) - toCents(reserve.savedUSD)) : 0;
   // Contributions are capped by the USD balance, so the whole target must fit in it.
   const targetUSD = reserve && reserve.status !== "released" ? reserve.targetUSD : plan.targetUSD;
   return {
@@ -251,6 +253,7 @@ export async function getReserveOverview(personId: string, simulation: Simulatio
     plan,
     balanceUSD,
     remainingUSD: remainingCents / 100,
+    contributableUSD: Math.min(remainingCents, freeCents) / 100,
     shortfallUSD: Math.max(0, toCents(targetUSD) - toCents(balanceUSD)) / 100,
   };
 }

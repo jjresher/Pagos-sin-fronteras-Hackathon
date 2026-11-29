@@ -40,6 +40,9 @@ async function simonComparison(simon: Page, insurer: Page) {
   await simon.goto("/simon/nivel");
   await expect(simon.getByTestId("level-on-time")).toHaveText("30 de 36");
   await expect(simon.getByTestId("level-late-note")).toBeVisible();
+  await expect(simon.getByTestId("level-on-time-pct")).toHaveText("30 de 36 pagos a tiempo (83 %)");
+  await expect(simon.getByTestId("level-explanation")).toContainText("85 %");
+  await expect(simon.getByTestId("level-reserve")).toContainText("3 cánones");
 
   await simon.goto("/simon/compartir");
   await simon.getByTestId("btn-continue-scope").click();
@@ -65,10 +68,14 @@ async function simonComparison(simon: Page, insurer: Page) {
   await simon.getByTestId("start-reserve").click();
   await simon.getByTestId("confirm-reserve").click();
   await expect(simon.getByTestId("reserve-status")).toHaveText("En construcción");
+  // He sets aside his whole balance (US$300) after confirming; the reserve stays pending, unlocked.
+  await expect(simon.getByTestId("start-contribute")).toHaveText("Apartar US$300");
   await simon.getByTestId("start-contribute").click();
   await simon.getByTestId("confirm-contribute").click();
-  await expect(simon.getByTestId("confirm-panel").getByTestId("operation-error")).toHaveText("No tienes saldo suficiente en dólares.");
-  await simon.getByTestId("cancel-operation").click();
+  await expect(simon.getByTestId("reserve-progress")).toHaveText("US$300 de US$1.500");
+  await expect(simon.getByTestId("reserve-remaining")).toHaveText("faltan US$1.200");
+  await expect(simon.getByTestId("reserve-status")).toHaveText("En construcción");
+  await expect(simon.getByTestId("start-contribute")).toHaveCount(0);
   await expect(simon.getByTestId("start-lock")).toHaveCount(0);
 
   await insurer.getByTestId("issue-bond").click();
