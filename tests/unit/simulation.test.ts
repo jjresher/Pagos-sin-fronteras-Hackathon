@@ -3,11 +3,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadSigningKeys, type SigningKeys } from "../../lib/certificate";
 import { createCertificate, openCertificate, revokeCertificate } from "../../lib/certificate-service";
 import { verifyCertificate } from "../../lib/certificate";
-import { getHistory } from "../../lib/data/source";
+import { getBalances, getHistory } from "../../lib/data/source";
 import { DEMO_AS_OF } from "../../lib/rules";
 import type { ServiceDeps } from "../../lib/service";
 import {
-  getPersonMetrics, getRentOverview, getReserve, getReserveOverview, issueBond, payRent, updateReserve,
+  getBalanceBreakdown, getPersonMetrics, getRentOverview, getReserve, getReserveOverview, issueBond, payRent, updateReserve,
 } from "../../lib/simulation-service";
 import {
   getSimulationStore, MemoryCertificateStore, MemorySimulationStore, UpstashCertificateStore,
@@ -214,6 +214,33 @@ describe("bond", () => {
     const deps = makeDeps();
     expect(await issueBond(null, deps)).toMatchObject({ status: 400, body: { error: { code: "invalid_request" } } });
     expect(await issueBond({ jti: "x", rentCOP: "2000000" }, deps)).toMatchObject({ status: 400, body: { error: { code: "invalid_rent" } } });
+  });
+});
+
+describe("balance breakdown", () => {
+  it("follows María's reserve through every state without changing the seed balance", async () => {
+    const deps = makeDeps();
+    const breakdown = () => getBalanceBreakdown("maria", deps.simulation);
+    expect(await breakdown()).toEqual({ totalUSD: 500, setAsideUSD: 0, lockedUSD: 0, availableUSD: 500 });
+    await reserveAction(deps, "create", { rentCOP: RENT });
+    expect(await breakdown()).toEqual({ totalUSD: 500, setAsideUSD: 0, lockedUSD: 0, availableUSD: 500 });
+    await reserveAction(deps, "contribute", { amountUSD: 200 });
+    expect(await breakdown()).toEqual({ totalUSD: 500, setAsideUSD: 200, lockedUSD: 0, availableUSD: 300 });
+    await reserveAction(deps, "contribute", { amountUSD: 300 });
+    expect(await breakdown()).toEqual({ totalUSD: 500, setAsideUSD: 500, lockedUSD: 0, availableUSD: 0 });
+    await reserveAction(deps, "lock");
+    expect(await breakdown()).toEqual({ totalUSD: 500, setAsideUSD: 0, lockedUSD: 500, availableUSD: 0 });
+    await reserveAction(deps, "release");
+    expect(await breakdown()).toEqual({ totalUSD: 500, setAsideUSD: 0, lockedUSD: 0, availableUSD: 500 });
+    expect(getBalances("maria")).toEqual({ USD: 500, COP: 2000000 });
+  });
+
+  it("sets aside Simón's whole balance, and rejects unknown people", async () => {
+    const deps = makeDeps();
+    await reserveAction(deps, "create", { rentCOP: RENT }, "simon");
+    await reserveAction(deps, "contribute", { amountUSD: 300 }, "simon");
+    expect(await getBalanceBreakdown("simon", deps.simulation)).toEqual({ totalUSD: 300, setAsideUSD: 300, lockedUSD: 0, availableUSD: 0 });
+    expect(await getBalanceBreakdown("nadie", deps.simulation)).toMatchObject({ error: { code: "person_not_found" } });
   });
 });
 

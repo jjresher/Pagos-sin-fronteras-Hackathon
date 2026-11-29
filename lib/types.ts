@@ -49,6 +49,19 @@ export interface Reserve {
   status: "building" | "locked" | "released";
 }
 
+/**
+ * Simulated USD balance split by the reserve's state (lib/balance.ts). Only a view of the demo:
+ * the seed balance does not change. `availableUSD` = total − set aside − locked, never below 0.
+ */
+export interface BalanceBreakdown {
+  totalUSD: number;
+  /** Saved into a `building` reserve: set aside, not locked yet. */
+  setAsideUSD: number;
+  /** Saved into a `locked` reserve: locked as a counter-guarantee in favour of the insurer. */
+  lockedUSD: number;
+  availableUSD: number;
+}
+
 /** Server-side view for María's reserve screen: every amount comes from lib/rules.ts. */
 export interface ReserveOverview {
   /** Current reserve; `null` until the first one is created. */
