@@ -1,12 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import type { CertificateClaims, CertificateOpenResponse, Metrics } from "@/lib/types";
+import { summarizeEvidence } from "@/lib/evidence";
+import { formatCOP } from "@/lib/format";
+import type { CertificateClaims, CertificateOpenResponse, Level, Metrics } from "@/lib/types";
 import { postJson } from "@/lib/post-json";
 
 type VerifyState = "idle" | "loading" | "valid" | "error";
 
-const formatCOP = (value: number) => `$${new Intl.NumberFormat("es-CO").format(value)}`;
+const LEVEL_LABELS: Readonly<Record<Level, string>> = { high: "Alto", medium: "Medio", low: "Bajo" };
+// The text always names the level; color only reinforces it (every pair meets AA contrast).
+const LEVEL_STYLES: Readonly<Record<Level, string>> = {
+  high: "border-[#236b4b] bg-white text-[#1b5a3e]",
+  medium: "border-[#2f5d8a] bg-white text-[#24496d]",
+  low: "border-[#c9a640] bg-[#fbf6e6] text-[#6b5210]",
+};
 
 const ERROR_MESSAGES: Record<string, string> = {
   tampered: "Certificado inválido. Los datos pueden haber sido alterados.",
@@ -18,9 +26,8 @@ const ERROR_MESSAGES: Record<string, string> = {
 function formatScopeItem(key: keyof Metrics, metrics: Partial<Metrics>): string | null {
   switch (key) {
     case "level": {
-      const labels: Record<string, string> = { high: "Alto", medium: "Medio", low: "Bajo" };
       const val = metrics.level;
-      return val ? `Nivel: ${labels[val] ?? val}` : null;
+      return val ? `Nivel: ${LEVEL_LABELS[val]}` : null;
     }
     case "monthlyIncomeRangeCOP": {
       const val = metrics.monthlyIncomeRangeCOP;
@@ -57,6 +64,57 @@ function formatScopeItem(key: keyof Metrics, metrics: Partial<Metrics>): string 
 
 function formatExpiry(exp: number): string {
   return new Date(exp * 1000).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** Visual summary of the signed, authorized claims: level, on-time proportion and the other shared data. */
+function EvidenceSummary({ claims }: { claims: CertificateClaims }) {
+  const evidence = summarizeEvidence(claims);
+  return (
+    <div className="space-y-3">
+      {(evidence.level || evidence.onTime) && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {evidence.level && (
+            <div data-testid="evidence-level" className={`rounded-xl border p-4 ${LEVEL_STYLES[evidence.level]}`}>
+              <p className="text-sm font-semibold">{formatScopeItem("level", claims.metrics)}</p>
+              <p className="mt-1 text-3xl font-bold" aria-hidden="true">{LEVEL_LABELS[evidence.level]}</p>
+            </div>
+          )}
+          {evidence.onTime && (
+            <div data-testid="evidence-on-time" className="rounded-xl border border-[#ccd8d0] bg-white p-4 text-[#162a23]">
+              <p className="text-sm font-semibold">
+                {formatScopeItem("onTimePayments", claims.metrics)} · {evidence.onTime.percent} %
+              </p>
+              <div
+                role="progressbar"
+                aria-label="Pagos a tiempo"
+                aria-valuemin={0}
+                aria-valuemax={evidence.onTime.total}
+                aria-valuenow={evidence.onTime.onTime}
+                aria-valuetext={`${evidence.onTime.onTime} de ${evidence.onTime.total} · ${evidence.onTime.percent} %`}
+                className="mt-3 h-3 overflow-hidden rounded-full bg-[#dde5df]"
+              >
+                <div className="h-full rounded-full bg-[#236b4b]" style={{ width: `${evidence.onTime.percent}%` }} />
+              </div>
+              {evidence.onTimeGap && (
+                <p data-testid="evidence-on-time-gap" className="mt-3 text-sm leading-6 text-[#42574c]">
+                  El nivel {LEVEL_LABELS[evidence.onTimeGap.nextLevel]} pide al menos {evidence.onTimeGap.minPercent} % de pagos a tiempo;
+                  este certificado muestra {evidence.onTime.percent} %.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {evidence.contextKeys.length > 0 && (
+        <ul data-testid="evidence-context" className="grid gap-x-4 gap-y-1 rounded-xl bg-white p-4 sm:grid-cols-2">
+          {evidence.contextKeys.map((key) => {
+            const line = formatScopeItem(key, claims.metrics);
+            return line ? <li key={key} className="text-sm text-[#42574c]">{line}</li> : null;
+          })}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 /** `onVerified` receives the claims of a valid certificate, or null when there is none open. */
@@ -156,17 +214,8 @@ export default function CertificateVerifier({ onVerified }: { onVerified?: (clai
           <div>
             <p className="text-sm font-semibold text-[#162a23]">{result.claims.name}</p>
           </div>
-          <ul className="space-y-1">
-            {result.claims.scope.map((key) => {
-              const line = formatScopeItem(key, result.claims!.metrics);
-              return line ? (
-                <li key={key} className="text-sm text-[#42574c]">
-                  {line}
-                </li>
-              ) : null;
-            })}
-          </ul>
-          <p className="text-xs text-[#6b8c7a]">Vence el {formatExpiry(result.claims.exp)}</p>
+          <EvidenceSummary claims={result.claims} />
+          <p className="text-xs text-[#42574c]">Vence el {formatExpiry(result.claims.exp)}</p>
         </div>
       )}
 

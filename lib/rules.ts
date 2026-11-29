@@ -10,10 +10,21 @@ export const MAX_CHAT_QUESTION_LENGTH = 300;
 /** Rent of the demo applications in docs/demo-script.md (María and Simón); the insurer portal starts the bond form with it. */
 export const DEMO_REQUESTED_RENT_COP = 2_000_000;
 
+/** Level thresholds: `high` needs all three high values; `medium`, the two medium ones. */
+export const HIGH_LEVEL_MIN_MONTHS_WITH_INCOME = 12;
+export const HIGH_LEVEL_MIN_ON_TIME_RATE = 0.95;
+export const HIGH_LEVEL_MAX_TOP_CLIENT_SHARE_PCT = 70;
+export const MEDIUM_LEVEL_MIN_MONTHS_WITH_INCOME = 6;
+export const MEDIUM_LEVEL_MIN_ON_TIME_RATE = 0.85;
+
+export function onTimeRate(onTime: number, total: number): number {
+  return total === 0 ? 0 : onTime / total;
+}
+
 export function determineLevel(monthsWithIncome: number, onTime: number, total: number, topClientSharePct: number): Level {
-  const onTimeRate = total === 0 ? 0 : onTime / total;
-  if (monthsWithIncome >= 12 && onTimeRate >= 0.95 && topClientSharePct < 70) return "high";
-  if (monthsWithIncome >= 6 && onTimeRate >= 0.85) return "medium";
+  const rate = onTimeRate(onTime, total);
+  if (monthsWithIncome >= HIGH_LEVEL_MIN_MONTHS_WITH_INCOME && rate >= HIGH_LEVEL_MIN_ON_TIME_RATE && topClientSharePct < HIGH_LEVEL_MAX_TOP_CLIENT_SHARE_PCT) return "high";
+  if (monthsWithIncome >= MEDIUM_LEVEL_MIN_MONTHS_WITH_INCOME && rate >= MEDIUM_LEVEL_MIN_ON_TIME_RATE) return "medium";
   return "low";
 }
 

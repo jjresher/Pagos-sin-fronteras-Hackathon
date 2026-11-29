@@ -52,11 +52,19 @@ export default function BondIssuer({ certificate }: { certificate: { jti: string
 
       {stage === "pending" && (
         <div data-testid="bond-pending" role="status" className="space-y-3 rounded-2xl border border-[#c9a640] bg-[#fbf6e6] p-4">
+          <p className="inline-flex rounded-full border border-[#c9a640] bg-white px-2.5 py-1 text-xs font-semibold text-[#6b5210]">Pendiente de reserva</p>
           <p className="font-semibold text-[#6b5210]">Pendiente: falta completar y bloquear la reserva</p>
           <p className="text-sm leading-6 text-[#4d4320]">
             La fianza de {holder} no se emitió todavía. Belo no encontró una reserva completa y bloqueada como contragarantía a favor de la afianzadora.
-            Cuando {holder} la complete y la bloquee, puedes volver a intentarlo con el mismo certificado.
+            El nivel del certificado no impide la fianza; solo falta la reserva.
           </p>
+          <div>
+            <p className="text-sm font-semibold text-[#4d4320]">Siguiente paso</p>
+            <ol data-testid="bond-next-steps" className="mt-1 list-decimal space-y-1 pl-5 text-sm leading-6 text-[#4d4320]">
+              <li>{holder} completa y bloquea su reserva desde su app.</li>
+              <li>Vuelves a intentarlo con el mismo certificado, mientras siga vigente.</li>
+            </ol>
+          </div>
           <button
             type="button"
             data-testid="bond-retry"
