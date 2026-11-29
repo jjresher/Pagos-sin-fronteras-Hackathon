@@ -53,7 +53,7 @@ export const mockApi = {
   payRent(request: RentPayRequest): RentPayResponse {
     const transaction = getTransactions(request.personId).find((item) => item.category === "rent");
     if (!transaction) throw new Error("No simulated rent payment");
-    return { transaction, metrics: this.getMetrics(request.personId) };
+    return { transaction, metrics: this.getMetrics(request.personId), balanceCOP: 0 };
   },
   chat(_request: ChatRequest): ChatResponse {
     void _request;

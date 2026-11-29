@@ -154,6 +154,8 @@ test("María pays the rent by Bre-B after confirming, and her history adds a mon
   await page.goto("/maria/arriendo");
   await expect(page.getByTestId("rent-status")).toHaveText("$2.000.000");
   await expect(page.getByTestId("rent-on-time")).toHaveText("36 de 36");
+  await expect(page.getByTestId("rent-balance-cop")).toHaveText("$2.000.000");
+  await expect(page.getByTestId("rent-shortfall")).toHaveCount(0);
   await expect(page.getByText("Bre-B", { exact: true })).toBeVisible();
 
   // Cancelling sends nothing.
@@ -167,6 +169,7 @@ test("María pays the rent by Bre-B after confirming, and her history adds a mon
   await page.getByTestId("confirm-rent").click();
   await expect(page.getByTestId("rent-status")).toHaveText("Pago enviado por Bre-B");
   await expect(page.getByTestId("rent-on-time")).toHaveText("37 de 37");
+  await expect(page.getByTestId("rent-balance-cop")).toHaveText("$0");
 
   await page.goto("/maria");
   await expect(page.getByTestId("home-rent-status")).toContainText("Estás al día");

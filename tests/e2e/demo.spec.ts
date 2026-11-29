@@ -127,6 +127,7 @@ test("María's eight-step demo and Simón's comparison complete twice on one ser
         await maria.getByTestId("confirm-rent").click();
         await expect(maria.getByTestId("rent-status")).toHaveText("Pago enviado por Bre-B");
         await expect(maria.getByTestId("rent-on-time")).toHaveText("37 de 37");
+        await expect(maria.getByTestId("rent-balance-cop")).toHaveText("$0");
 
         await insurer.goto("/afianzadora");
         await insurer.getByTestId("access-code").fill(code);
