@@ -6,7 +6,7 @@ Prototipo para el reto **«Plata sin fronteras» de Belo** (Hackathon 30X, novie
 
 - **Demo pública:** https://pagos-sin-fronteras-hackathon.vercel.app (refleja la rama `main`; se actualiza con cada release desde `develop`).
 - **Guion de la demo (2 min):** [`docs/demo-script.md`](docs/demo-script.md).
-- **Pitch (3 min) y guion del video:** [`docs/pitch.md`](docs/pitch.md).
+- **Pitch y video de 3 min:** presentación y guion en `docs/references/pitch/`; video animado en [`video/`](video/README.md); resumen en [`docs/pitch.md`](docs/pitch.md).
 
 ## El problema
 
@@ -93,7 +93,8 @@ En `/afianzadora`, con `DEMO_MODE=true`, el botón «Reiniciar demo» del pie (o
 
 - [`docs/idea.md`](docs/idea.md): idea, flujo y personas.
 - [`docs/demo-script.md`](docs/demo-script.md): guion de la demo.
-- [`docs/pitch.md`](docs/pitch.md): pitch de 3 minutos y guion del video de respaldo.
+- [`docs/pitch.md`](docs/pitch.md): reglas de lenguaje, preguntas del jurado y cómo se produce el video de 3 minutos.
+- [`video/`](video/README.md): pitch animado con Remotion (issue #54).
 - [`docs/contracts.md`](docs/contracts.md): tipos, rutas y errores.
 - [`docs/screen-map.md`](docs/screen-map.md): pantallas, estados y `data-testid`.
 - [`docs/context.md`](docs/context.md): investigación, marco legal y decisiones.

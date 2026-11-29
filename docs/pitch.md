@@ -1,6 +1,6 @@
 # Pitch y video · Fianza Belo
 
-Material para la entrega (issue #16). El pitch dura **3 minutos**; el video de respaldo, **2 minutos**, y sigue [`demo-script.md`](demo-script.md) sobre la demo real. Todo lo que se muestra usa datos simulados.
+Material para la entrega (issues #16 y #54). El pitch y su video duran **3 minutos**. La presentación y el guion definitivos del equipo están en `docs/references/pitch/`; este documento resume reglas de lenguaje, preguntas del jurado y cómo se produce el video. Todo lo que se muestra usa datos simulados.
 
 ## Reglas para todo lo que se diga
 
@@ -11,40 +11,17 @@ Material para la entrega (issue #16). El pitch dura **3 minutos**; el video de r
 
 ## Pitch de 3 minutos
 
-| Tiempo | Bloque | Qué decir (idea, no lectura literal) | Qué se ve |
-| --- | --- | --- | --- |
-| 0:00–0:25 | Gancho | «María es diseñadora, venezolana, vive en Medellín y cobra en dólares de tres clientes en Estados Unidos. Gana entre 8 y 10,5 millones de pesos al mes. Y no puede arrendar: le piden nómina y un codeudor con finca raíz. No tiene ninguno de los dos.» | `/afianzadora` con la solicitud. |
-| 0:25–0:45 | Problema | «Para arrendar piden ingresos demostrados con papeles, un fiador y la central de riesgo. Al que cobra del exterior o acaba de migrar, la central le sale vacía y los papeles no existen. Su plata cruza fronteras; su historial no.» | Mismo plano. |
-| 0:45–1:00 | Idea | «Belo ya ve esa plata. Fianza Belo la convierte en su fiador: un certificado verificable, una reserva propia y una fianza en lugar del codeudor.» | `/` con las dos entradas. |
-| 1:00–2:05 | Demo | Seguir los pasos 2 a 6 del guion: María comparte solo lo que elige y autoriza; la afianzadora abre el código («Verificado por Belo · firma válida»); pregunta «¿Le alcanza para un canon de $2.000.000?» y «¿Cuánto le paga cada cliente?» (→ «María no autorizó compartir eso.»); María bloquea su reserva de US$500 tras confirmar; la afianzadora emite la fianza al 2 % ($40.000). | `/maria` (390 px) y `/afianzadora` lado a lado. |
-| 2:05–2:25 | Contraste | «Simón tiene 6 pagos tarde. Su nivel es bajo, así que su reserva es de 3 cánones y hoy no le alcanza. La fianza queda pendiente, no rechazada: cuando complete y bloquee su reserva, se emite. El historial cambia la reserva; no cierra la puerta.» | `/afianzadora` con «Pendiente: falta completar y bloquear la reserva». |
-| 2:25–2:45 | IA con intención y confianza | «La IA no calcula nada ni ve movimientos: solo lee lo que la persona firmó y autorizó, y dice que no a todo lo demás. El código es de un solo uso, vence en 7 días y se puede revocar. Y la versión obvia de esta idea, un depósito en dólares al arrendador, es ilegal en Colombia. La nuestra es una contragarantía a favor de la afianzadora, y la plata sigue en la cuenta de la persona.» | Intento de abrir el código otra vez → «ya fue usado». |
-| 2:45–3:00 | Viabilidad y cierre | «Para conectarlo a Belo de verdad solo hay que cambiar una pieza, el adaptador de datos; todo lo demás está probado de punta a punta. El siguiente paso es un piloto con una afianzadora. Belo deja de ser solo el paso de la plata y se vuelve la prueba de que la persona cumple.» | README o pantalla final. |
+El orden, los tiempos por diapositiva, quién habla y el texto están en `docs/references/pitch/Guion_Pitch_Fianza_Belo.md`, junto con `Fianza_Belo_Pitch.pptx`. Esos dos archivos mandan; el video los lee directamente.
 
-## Video de respaldo de 2 minutos
+## Video del pitch (3 minutos)
 
-Se graba sobre la **demo real** (URL pública o `npm run dev`), con `DEMO_MODE=true` y después de «Reiniciar demo», para que no dependa de la red ni del modelo.
+El video de entrega es el **pitch animado completo de 3:00** (issue #54), no un video aparte de 2 minutos. Sigue la presentación y el guion del equipo en `docs/references/pitch/` (`Fianza_Belo_Pitch.pptx` y `Guion_Pitch_Fianza_Belo.md`), que son la fuente de verdad del pitch. En la diapositiva 6 muestra una grabación real de la app con María y Simón.
 
-**Preparación**
+- Fuente, storyboard y comandos: [`video/README.md`](../video/README.md) y [`video/STORYBOARD.md`](../video/STORYBOARD.md).
+- Render: desde la raíz, `npm run video:record`; luego, en `video/`, `npm ci && npm run render` → `video/out/fianza-belo-pitch.mp4`.
+- Sin audio: la narración completa va en subtítulos.
 
-1. Abrir dos ventanas: `/maria` a 390 × 844 px (DevTools, modo dispositivo) y `/afianzadora` a 1280 px.
-2. En `/afianzadora`, «Reiniciar demo» y recargar las dos ventanas.
-3. Ocultar marcadores, notificaciones y cualquier pestaña con datos personales. Grabar a 1080p con voz (OBS, la grabación de pantalla del sistema o Loom).
-
-**Toma por toma**
-
-| Tiempo | Pantalla | Acción | Voz |
-| --- | --- | --- | --- |
-| 0:00–0:10 | `/afianzadora` | Mostrar la solicitud sin codeudor. | «Una afianzadora recibe la solicitud de María: freelancer, sin codeudor.» |
-| 0:10–0:30 | `/maria` | Nivel alto → Compartir → elegir métricas → autorizar → generar código. | «María elige qué compartir y lo autoriza. Recibe un código de un solo uso que vence en 7 días.» |
-| 0:30–0:45 | `/afianzadora` | Escribir el código → «Verificado por Belo · firma válida». | «La afianzadora ve solo lo que María autorizó, verificado por Belo.» |
-| 0:45–1:05 | `/afianzadora` | Las dos preguntas sugeridas. | «La IA responde con los datos firmados… y no comparte lo que María no autorizó.» |
-| 1:05–1:20 | `/maria/reserva` | Crear, completar y bloquear la reserva, confirmando cada paso. | «María bloquea una reserva de US$500 a favor de la afianzadora. Sigue en su saldo y conserva su rendimiento.» |
-| 1:20–1:30 | `/afianzadora` | Emitir fianza → 2 % · $40.000. | «Fianza emitida al 2 % mensual, sin codeudor.» |
-| 1:30–1:50 | `/simon` y `/afianzadora` | Simón: 30 de 36; su código abre; emitir → «Pendiente». | «Simón tiene pagos tarde: su reserva es mayor y hoy no le alcanza. Su fianza queda pendiente, no rechazada.» |
-| 1:50–2:00 | `/afianzadora` | Abrir otra vez el código de María → «ya fue usado». | «Cada código sirve una sola vez. Concepto para Belo, con datos simulados.» |
-
-Después de grabar: subir el video como no listado (YouTube o Drive con acceso por enlace), probar el enlace en una ventana de incógnito y anotarlo en [`entrega.md`](entrega.md).
+Después de renderizar: subir el MP4 como no listado (YouTube o Drive con acceso por enlace), probar el enlace en una ventana de incógnito y anotarlo en [`entrega.md`](entrega.md).
 
 ## Preguntas probables del jurado
 

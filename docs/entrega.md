@@ -14,7 +14,7 @@ Llenar al comprobar cada uno en una ventana de incógnito, desde un navegador di
 | --- | --- | --- | --- |
 | Demo pública | https://pagos-sin-fronteras-hackathon.vercel.app | | |
 | Repositorio público | https://github.com/jjresher/Pagos-sin-fronteras-Hackathon | | |
-| Video de respaldo (2 min) | _pendiente_ | | |
+| Video del pitch (3 min, issue #54) | _pendiente_ | | |
 | Pitch (presentación o documento, si HackRadar lo pide) | _pendiente_ | | |
 | Commit entregado (`git tag entrega`) | _pendiente_ | | |
 
@@ -41,7 +41,7 @@ Después del release, con «Reiniciar demo»:
 
 ## 3. Materiales
 
-- [ ] Video de 2 minutos grabado con `pitch.md` sobre la URL pública, subido como no listado, con enlace probado en incógnito.
+- [ ] Video del pitch de 3 minutos renderizado con `video/` (ver `video/README.md`), revisado de principio a fin a 1080p, subido como no listado y con enlace probado en incógnito.
 - [ ] Pitch ensayado y cronometrado (menos de 3:00), sin afirmar alianzas ni garantías legales.
 - [ ] README revisado por alguien que no lo escribió.
 
