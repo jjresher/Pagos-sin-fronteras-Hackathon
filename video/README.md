@@ -32,7 +32,7 @@ Sin grabación, la diapositiva 6 muestra un aviso «Grabación de la demo pendie
 - `src/Pitch.tsx`: una escena por sección del guion, en el orden del PPTX, con fundido de 12 cuadros entre escenas. La duración total es la del guion (3:00).
 - `src/Slide.tsx`: dibuja la diapositiva al 90 % para dejar abajo la franja de subtítulos. Cada tarjeta aparece cuando la narración dice su palabra clave (`src/cues.ts`); lo demás entra en orden de lectura.
 - `src/Captions.tsx`: subtítulos de la narración, partidos en frases y repartidos por cantidad de palabras dentro del tiempo de cada diapositiva. Abajo, fijo: «Concepto para Belo · Hackathon 30X · datos simulados».
-- `src/DemoScene.tsx`: 4 s de la diapositiva 6 y después la grabación (María o Simón a la izquierda, afianzadora a la derecha), con los subtítulos de `demo-slide6.json`. Si la grabación dura más que su espacio, se reproduce hasta 1,15× más rápido en vez de cortar pasos.
+- `src/DemoScene.tsx`: 5 s de la diapositiva 6 y después la grabación (María o Simón a la izquierda, afianzadora a la derecha), con los subtítulos de `demo-slide6.json`. Si la grabación dura más que su espacio, se reproduce hasta 1,15× más rápido en vez de cortar pasos.
 
 ## Audio y licencias
 

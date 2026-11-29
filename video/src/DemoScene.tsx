@@ -6,7 +6,7 @@ import { Slide } from "./Slide";
 export const DEMO_VIDEO = "demo/demo-slide6.webm";
 export const DEMO_TIMELINE = "demo/demo-slide6.json";
 /** Seconds of slide 6 itself (title and the five steps) before the recording starts. */
-export const DEMO_INTRO_SECONDS = 4;
+export const DEMO_INTRO_SECONDS = 5;
 
 export type DemoMarker = {
   t: number;
