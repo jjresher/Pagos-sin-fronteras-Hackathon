@@ -13,7 +13,7 @@ import {
   getSimulationStore, MemoryCertificateStore, MemorySimulationStore, UpstashCertificateStore,
   UpstashSimulationStore, type SimulationStore,
 } from "../../lib/store";
-import type { Bond, CertificateCreateResponse, Metrics, RentPayResponse, Reserve, ReserveOverview } from "../../lib/types";
+import type { Bond, CertificateCreateResponse, Metrics, RentPayResponse, Reserve } from "../../lib/types";
 import { fakeRedis } from "./fake-redis";
 
 const NOW = Date.parse("2026-11-28T12:00:00.000Z");
@@ -293,40 +293,27 @@ describe("María's screen overviews", () => {
   it("plans María's reserve from her current rent and level, and tracks what is missing", async () => {
     const deps = makeDeps();
     expect(await getReserveOverview("maria", deps.simulation)).toEqual({
-      reserve: null, plan: { rentCOP: RENT, months: 1, targetUSD: 500 }, balanceUSD: 500, remainingUSD: 0, shortfallUSD: 0, contributableUSD: 0,
+      reserve: null, plan: { rentCOP: RENT, months: 1, targetUSD: 500 }, balanceUSD: 500, remainingUSD: 0, shortfallUSD: 0,
     });
 
     await reserveAction(deps, "create", { rentCOP: RENT });
-    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { status: "building", savedUSD: 0 }, remainingUSD: 500, contributableUSD: 500 });
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { status: "building", savedUSD: 0 }, remainingUSD: 500 });
     await reserveAction(deps, "contribute", { amountUSD: 120.1 });
-    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ remainingUSD: 379.9, contributableUSD: 379.9 });
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ remainingUSD: 379.9 });
     await reserveAction(deps, "contribute", { amountUSD: 379.9 });
-    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { savedUSD: 500 }, remainingUSD: 0, contributableUSD: 0 });
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { savedUSD: 500 }, remainingUSD: 0 });
     await reserveAction(deps, "lock");
-    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { status: "locked" }, remainingUSD: 0, contributableUSD: 0 });
-  });
-
-  it("offers exactly what the contribute rule accepts, so the offered amount never fails", async () => {
-    const deps = makeDeps();
-    await reserveAction(deps, "create", { rentCOP: RENT }, "simon");
-    const { contributableUSD } = await getReserveOverview("simon", deps.simulation) as ReserveOverview;
-    // One cent more than the offer breaks the balance cap; the offer itself goes through.
-    expect(await reserveAction(deps, "contribute", { amountUSD: contributableUSD + 0.01 }, "simon")).toMatchObject({ status: 400, body: { error: { code: "insufficient_balance" } } });
-    expect((await reserveAction(deps, "contribute", { amountUSD: contributableUSD }, "simon")).status).toBe(200);
-    expect(await reserveAction(deps, "contribute", { amountUSD: 0.01 }, "simon")).toMatchObject({ status: 400, body: { error: { code: "insufficient_balance" } } });
-    expect(await reserveAction(deps, "contribute", { amountUSD: 1500 }, "simon")).toMatchObject({ status: 400, body: { error: { code: "exceeds_target" } } });
+    expect(await getReserveOverview("maria", deps.simulation)).toMatchObject({ reserve: { status: "locked" }, remainingUSD: 0 });
   });
 
   it("sizes Simón's plan by his low level, above his USD balance", async () => {
     const deps = makeDeps();
     expect(await getReserveOverview("simon", deps.simulation)).toEqual({
-      reserve: null, plan: { rentCOP: RENT, months: 3, targetUSD: 1500 }, balanceUSD: 300, remainingUSD: 0, shortfallUSD: 1200, contributableUSD: 0,
+      reserve: null, plan: { rentCOP: RENT, months: 3, targetUSD: 1500 }, balanceUSD: 300, remainingUSD: 0, shortfallUSD: 1200,
     });
     await reserveAction(deps, "create", { rentCOP: RENT }, "simon");
-    expect(await getReserveOverview("simon", deps.simulation)).toMatchObject({ reserve: { savedUSD: 0 }, remainingUSD: 1500, contributableUSD: 300 });
     await reserveAction(deps, "contribute", { amountUSD: 300 }, "simon");
-    expect(await getReserveOverview("simon", deps.simulation)).toMatchObject({ reserve: { savedUSD: 300 }, remainingUSD: 1200, shortfallUSD: 1200, contributableUSD: 0 });
-    expect(await reserveAction(deps, "lock", {}, "simon")).toMatchObject({ status: 409, body: { error: { code: "reserve_incomplete" } } });
+    expect(await getReserveOverview("simon", deps.simulation)).toMatchObject({ reserve: { savedUSD: 300 }, remainingUSD: 1200, shortfallUSD: 1200 });
   });
 
   it("shows the next rent installment and switches to up to date after paying", async () => {

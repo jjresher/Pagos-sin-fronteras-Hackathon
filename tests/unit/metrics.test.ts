@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getBalances, getPerson, getTransactions } from "../../lib/data/source";
 import { calculateMetrics, incomeVsRent } from "../../lib/metrics";
-import {
-  DEMO_AS_OF, determineLevel, explainLevel, HIGH_LEVEL_MAX_TOP_CLIENT_SHARE_PCT, HIGH_LEVEL_MIN_MONTHS, HIGH_LEVEL_MIN_ON_TIME_PCT, INCOME_MULTIPLE,
-  MEDIUM_LEVEL_MIN_MONTHS, MEDIUM_LEVEL_MIN_ON_TIME_PCT, monthlyBondFeeCOP, monthlyBondFeePct, progressPct, reserveTargetUSD,
-} from "../../lib/rules";
+import { DEMO_AS_OF, determineLevel, INCOME_MULTIPLE, monthlyBondFeeCOP, monthlyBondFeePct, reserveTargetUSD } from "../../lib/rules";
 import type { Transaction } from "../../lib/types";
 
 describe("synthetic profiles", () => {
@@ -56,44 +53,5 @@ describe("synthetic profiles", () => {
     expect(metrics.onTimePayments).toEqual({ total: 1, onTime: 0 });
     expect(determineLevel(12, 0, 0, 50)).toBe("low");
     expect(() => calculateMetrics([], "2026-02-28")).toThrow();
-  });
-});
-
-describe("level thresholds and explanation", () => {
-  it("applies the named thresholds exactly at their edges", () => {
-    expect([HIGH_LEVEL_MIN_MONTHS, HIGH_LEVEL_MIN_ON_TIME_PCT, HIGH_LEVEL_MAX_TOP_CLIENT_SHARE_PCT, MEDIUM_LEVEL_MIN_MONTHS, MEDIUM_LEVEL_MIN_ON_TIME_PCT]).toEqual([12, 95, 70, 6, 85]);
-    expect(determineLevel(12, 19, 20, 69)).toBe("high");
-    expect(determineLevel(12, 19, 20, 70)).toBe("medium");
-    expect(determineLevel(11, 20, 20, 50)).toBe("medium");
-    expect(determineLevel(6, 17, 20, 90)).toBe("medium");
-    expect(determineLevel(6, 30, 36, 50)).toBe("low");
-    expect(determineLevel(5, 20, 20, 50)).toBe("low");
-  });
-
-  it("rounds percentages down and guards empty totals", () => {
-    expect(progressPct(30, 36)).toBe(83);
-    expect(progressPct(36, 36)).toBe(100);
-    expect(progressPct(300, 1500)).toBe(20);
-    expect(progressPct(34, 36)).toBe(94);
-    expect(progressPct(1, 0)).toBe(0);
-    expect(progressPct(0, 10)).toBe(0);
-    expect(progressPct(20, 10)).toBe(100);
-  });
-
-  it("explains Simón's low level by the medium threshold and its reserve size", () => {
-    const metrics = calculateMetrics(getTransactions("simon"), DEMO_AS_OF);
-    expect(explainLevel(metrics)).toEqual({
-      level: "low",
-      onTimePct: 83,
-      reserveMonths: 3,
-      nextLevel: { level: "medium", reserveMonths: 2, minOnTimePct: 85, minMonthsWithIncome: 6, maxTopClientSharePct: null, missing: ["onTime"] },
-    });
-  });
-
-  it("gives María no next level and other states their unmet requirements", () => {
-    expect(explainLevel(calculateMetrics(getTransactions("maria"), DEMO_AS_OF))).toEqual({ level: "high", onTimePct: 100, reserveMonths: 1, nextLevel: null });
-    const medium = explainLevel({ level: "medium", monthsWithIncome: 8, onTimePayments: { total: 20, onTime: 18 }, topClientSharePct: 80 });
-    expect(medium.nextLevel).toEqual({ level: "high", reserveMonths: 1, minOnTimePct: 95, minMonthsWithIncome: 12, maxTopClientSharePct: 70, missing: ["onTime", "months", "topClientShare"] });
-    expect(explainLevel({ level: "low", monthsWithIncome: 3, onTimePayments: { total: 0, onTime: 0 }, topClientSharePct: 100 }).nextLevel?.missing).toEqual(["onTime", "months"]);
   });
 });

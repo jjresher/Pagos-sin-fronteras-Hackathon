@@ -29,7 +29,7 @@ Ninguna operación con plata ocurre sin un botón de confirmación de la persona
 | Persona | Perfil simulado | Resultado |
 | --- | --- | --- |
 | **María** (`/maria`) | Venezolana con PPT, diseñadora freelance en Medellín. 18 meses de historial, 36 de 36 pagos a tiempo, nivel alto. | Reserva de 1 canon (US$500), bloqueada. Fianza emitida al 2 % mensual ($40.000). |
-| **Simón** (`/simon`) | Freelance en Bogotá. 18 meses de historial, 30 de 36 pagos a tiempo (83 %, por debajo del 85 % del nivel medio), nivel bajo. | Su reserva es de 3 cánones (US$1.500) y tiene US$300: la crea y aparta sus US$300 (faltan US$1.200), pero no puede completarla ni bloquearla. La fianza queda **pendiente** de la reserva bloqueada; no es un rechazo. |
+| **Simón** (`/simon`) | Freelance en Bogotá. 18 meses de historial, 30 de 36 pagos a tiempo (6 tarde), nivel bajo. | Su reserva es de 3 cánones (US$1.500) y tiene US$300: puede crearla, pero no completarla. La fianza queda **pendiente** de la reserva bloqueada; no es un rechazo. |
 
 La afianzadora entra en `/afianzadora`. Desde `/` se elige el recorrido.
 

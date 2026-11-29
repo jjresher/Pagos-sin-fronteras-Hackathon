@@ -2,9 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ActionButton, ActionLink, ConfirmPanel, ErrorNotice, ProgressBar, SummaryRow, SurfaceCard } from "@/components/demo-ui";
+import { ActionButton, ActionLink, ConfirmPanel, ErrorNotice, SummaryRow, SurfaceCard } from "@/components/demo-ui";
 import { formatCOP, formatUSD } from "@/lib/format";
-import { progressPct } from "@/lib/rules";
 import type { Reserve, ReserveOverview, ReserveRequest } from "@/lib/types";
 import { postJson } from "@/lib/post-json";
 
@@ -37,13 +36,9 @@ export default function ReserveFlow({ overview, personId }: { overview: ReserveO
   const [notice, setNotice] = useState<string | null>(null);
 
   const stage = stageOf(overview);
-  const { plan, balanceUSD, remainingUSD, shortfallUSD, contributableUSD } = overview;
+  const { plan, balanceUSD, remainingUSD, shortfallUSD } = overview;
   const reserve = stage === "none" ? null : overview.reserve;
   const busy = pending || refreshing;
-  // The server caps the next contribution by the balance not set aside yet; it completes the goal only when it covers what is missing.
-  const canContribute = stage === "building" && contributableUSD > 0;
-  const completesGoal = canContribute && contributableUSD === remainingUSD;
-  const progressText = reserve ? `${formatUSD(reserve.savedUSD)} de ${formatUSD(reserve.targetUSD)}` : "";
 
   function open(next: Operation) {
     setNotice(null);
@@ -62,7 +57,7 @@ export default function ReserveFlow({ overview, personId }: { overview: ReserveO
     setError(null);
     const body: ReserveRequest =
       operation === "create" ? { action: "create", rentCOP: plan.rentCOP }
-        : operation === "contribute" ? { action: "contribute", amountUSD: contributableUSD }
+        : operation === "contribute" ? { action: "contribute", amountUSD: remainingUSD }
           : { action: "lock" };
     const result = await postJson<Reserve>(`/api/reserves/${personId}`, body);
     setPending(false);
@@ -95,31 +90,13 @@ export default function ReserveFlow({ overview, personId }: { overview: ReserveO
         <dl>
           <SummaryRow label="Tamaño según tu nivel" value={monthsLabel(reserve?.months ?? plan.months)} />
           <SummaryRow label="Meta" value={formatUSD(reserve?.targetUSD ?? plan.targetUSD)} testId="reserve-target" />
-          {reserve && <SummaryRow label={stage === "locked" ? "Bloqueado" : "Apartado, sin bloquear"} value={formatUSD(reserve.savedUSD)} testId="reserve-saved" />}
+          {reserve && <SummaryRow label="Apartado" value={formatUSD(reserve.savedUSD)} testId="reserve-saved" />}
           <SummaryRow label="Tu saldo en dólares" value={formatUSD(balanceUSD)} />
         </dl>
-        {reserve && (
-          <div className="flex flex-col gap-2">
-            <p data-testid="reserve-progress" className="text-base font-semibold tabular-nums">{progressText}</p>
-            <ProgressBar pct={progressPct(reserve.savedUSD, reserve.targetUSD)} label={`Reserva: ${progressText}`} />
-            <p data-testid="reserve-progress-note" className="text-sm text-[#d5ddd8]">
-              {stage === "locked" ? "Bloqueada a favor de la afianzadora: no puedes usar esa plata mientras siga bloqueada."
-                : stage === "complete" ? "Meta completa. Está apartada en tu saldo, pero todavía no está bloqueada."
-                  : <>Apartado en tu saldo, todavía sin bloquear · <span data-testid="reserve-remaining">faltan {formatUSD(remainingUSD)}</span></>}
-            </p>
-          </div>
-        )}
-        {stage === "none" && shortfallUSD > 0 && (
+        {(stage === "none" || stage === "building") && shortfallUSD > 0 && (
           <p data-testid="reserve-shortfall" className="rounded-xl bg-[#3a3320] px-4 py-3 text-sm leading-6 text-[#f3dfa2]">
-            Tu saldo en dólares ({formatUSD(balanceUSD)}) todavía no alcanza para la meta de {formatUSD(plan.targetUSD)}: te faltan {formatUSD(shortfallUSD)}.
-            Puedes crear la reserva, apartar lo que tienes y completarla cuando recibas más pagos; mientras tanto no se puede bloquear.
-          </p>
-        )}
-        {stage === "building" && !completesGoal && (
-          <p data-testid="reserve-shortfall" className="rounded-xl bg-[#3a3320] px-4 py-3 text-sm leading-6 text-[#f3dfa2]">
-            {canContribute
-              ? <>Hoy puedes apartar {formatUSD(contributableUSD)} de tu saldo en dólares. El resto lo completas cuando recibas más pagos; mientras tanto no se puede bloquear.</>
-              : <>Ya apartaste todo tu saldo disponible en dólares. Podrás seguir armando tu reserva cuando recibas más pagos; mientras tanto no se puede bloquear.</>}
+            Tu saldo en dólares ({formatUSD(balanceUSD)}) todavía no alcanza para la meta de {formatUSD(reserve?.targetUSD ?? plan.targetUSD)}: te faltan {formatUSD(shortfallUSD)}.
+            Puedes crear la reserva y completarla cuando recibas más pagos; mientras tanto no se puede bloquear.
           </p>
         )}
         {notice && <ErrorNotice>{notice}</ErrorNotice>}
@@ -130,17 +107,14 @@ export default function ReserveFlow({ overview, personId }: { overview: ReserveO
         <ConfirmPanel title="Confirma tu reserva" confirmLabel="Confirmar y crear reserva" confirmTestId="confirm-reserve" pending={pending} error={error} onConfirm={confirm} onCancel={cancel}>
           <p className="text-sm leading-6 text-[#d5ddd8]">
             Vas a crear una reserva de <strong>{formatUSD(plan.targetUSD)}</strong> ({monthsLabel(plan.months)} de {formatCOP(plan.rentCOP)}) como contragarantía a favor de la afianzadora.
-            Todavía no apartas plata: eso pasa cuando confirmes un aporte.
+            Todavía no apartas plata: eso pasa cuando la completes.
           </p>
         </ConfirmPanel>
       )}
       {operation === "contribute" && (
-        <ConfirmPanel title="Confirma el aporte" confirmLabel={`Apartar ${formatUSD(contributableUSD)}`} confirmTestId="confirm-contribute" pending={pending} error={error} onConfirm={confirm} onCancel={cancel}>
+        <ConfirmPanel title="Confirma el aporte" confirmLabel={`Apartar ${formatUSD(remainingUSD)}`} confirmTestId="confirm-contribute" pending={pending} error={error} onConfirm={confirm} onCancel={cancel}>
           <p className="text-sm leading-6 text-[#d5ddd8]">
-            {completesGoal
-              ? <>Vas a apartar <strong>{formatUSD(contributableUSD)}</strong> de tu saldo en dólares para completar tu reserva.</>
-              : <>Vas a apartar <strong>{formatUSD(contributableUSD)}</strong> de tu saldo en dólares, lo que tienes disponible hoy. Tu reserva seguirá en construcción y no se podrá bloquear hasta completar la meta de {formatUSD(reserve?.targetUSD ?? plan.targetUSD)}.</>}
-            {" "}Tu reserva sigue en tu saldo y conserva su rendimiento.
+            Vas a apartar <strong>{formatUSD(remainingUSD)}</strong> de tu saldo en dólares para completar tu reserva. Tu reserva sigue en tu saldo y conserva su rendimiento.
           </p>
         </ConfirmPanel>
       )}
@@ -156,10 +130,8 @@ export default function ReserveFlow({ overview, personId }: { overview: ReserveO
       {!operation && stage === "none" && (
         <ActionButton testId="start-reserve" dark disabled={busy} onClick={() => open("create")}>Crear reserva</ActionButton>
       )}
-      {!operation && canContribute && (
-        <ActionButton testId="start-contribute" dark disabled={busy} onClick={() => open("contribute")}>
-          {completesGoal ? "Completar reserva" : `Apartar ${formatUSD(contributableUSD)}`}
-        </ActionButton>
+      {!operation && stage === "building" && (
+        <ActionButton testId="start-contribute" dark disabled={busy} onClick={() => open("contribute")}>Completar reserva</ActionButton>
       )}
       {!operation && stage === "complete" && (
         <ActionButton testId="start-lock" dark disabled={busy} onClick={() => open("lock")}>Bloquear a favor de la afianzadora</ActionButton>
