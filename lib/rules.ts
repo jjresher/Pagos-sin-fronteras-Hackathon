@@ -19,7 +19,7 @@ export const MEDIUM_LEVEL_MIN_MONTHS = 6;
 export const MEDIUM_LEVEL_MIN_ON_TIME_PCT = 85;
 
 /** Exact `onTime / total >= pct %` in integers; no payments never meets it. */
-function meetsOnTimePct(onTime: number, total: number, pct: number): boolean {
+export function meetsOnTimePct(onTime: number, total: number, pct: number): boolean {
   return total > 0 && onTime * 100 >= pct * total;
 }
 

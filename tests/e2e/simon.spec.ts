@@ -80,14 +80,60 @@ test("the insurer sees Simón's authorized data and his bond stays pending witho
   await expect(certificate).not.toContainText("Concentración");
   await expect(insurer.getByTestId("application-title")).toHaveText("Solicitud de Simón");
 
+  // Visual summary of the signed claims: level, on-time proportion and the medium-level threshold.
+  await expect(insurer.getByTestId("evidence-level")).toContainText("Nivel: Bajo");
+  await expect(insurer.getByTestId("evidence-on-time")).toContainText("Pagos a tiempo: 30 de 36 · 83 %");
+  const progress = insurer.getByRole("progressbar", { name: "Pagos a tiempo" });
+  await expect(progress).toHaveAttribute("aria-valuenow", "30");
+  await expect(progress).toHaveAttribute("aria-valuemax", "36");
+  await expect(insurer.getByTestId("evidence-on-time-gap")).toHaveText("El nivel Medio pide al menos 85 % de pagos a tiempo; este certificado muestra 83 %.");
+  await expect(insurer.getByTestId("evidence-context")).toContainText("Historial: 18 meses");
+  await expect(insurer.getByTestId("evidence-context")).toContainText("Ingresos: $5.000.000 – $6.500.000 / mes");
+
   // Simón can never lock his reserve with his balance, so the API answers 409 reserve_not_locked.
   await insurer.getByTestId("issue-bond").click();
   await insurer.getByTestId("confirm-bond").click();
   const pending = insurer.getByTestId("bond-pending");
   await expect(pending).toContainText("Pendiente: falta completar y bloquear la reserva");
+  await expect(pending).toContainText("Pendiente de reserva");
   await expect(pending).toContainText("Simón");
+  await expect(insurer.getByTestId("bond-next-steps")).toContainText("Simón completa y bloquea su reserva");
+  await expect(insurer.getByTestId("bond-next-steps")).toContainText("mismo certificado");
   await expect(insurer.getByTestId("bond-issued")).toHaveCount(0);
-  for (const forbidden of ["María", "rechaz", "tarde", "atras"]) await expect(insurer.locator("main")).not.toContainText(forbidden);
+  // Only signed claims reach the portal: never balances, saved amounts or the reserve shortfall.
+  for (const forbidden of ["María", "rechaz", "tarde", "atras", "Saldo", "saldo disponible", "faltan", "US$", "depósito"]) {
+    await expect(insurer.locator("main")).not.toContainText(forbidden);
+  }
+
+  // Retrying with the same certificate goes back to the form; it stays pending while the reserve is unlocked.
+  await insurer.getByTestId("bond-retry").click();
+  await insurer.getByTestId("issue-bond").click();
+  await insurer.getByTestId("confirm-bond").click();
+  await expect(insurer.getByTestId("bond-pending")).toContainText("Pendiente de reserva");
+});
+
+test("a certificate without on-time payments shows no proportion and derives no reason for the level", async ({ browser, page }) => {
+  await page.goto("/simon/compartir");
+  await page.getByRole("checkbox", { name: "Pagos a tiempo" }).uncheck();
+  await page.getByTestId("btn-continue-scope").click();
+  await page.getByTestId("share-consent").check();
+  await page.getByTestId("generate-code").click();
+  const code = (await page.getByTestId("display-access-code").innerText()).trim();
+
+  const insurer = await browser.newPage();
+  await insurer.goto("/afianzadora");
+  await insurer.getByTestId("access-code").fill(code);
+  await insurer.getByTestId("open-certificate").click();
+  const certificate = insurer.getByTestId("certificate-valid");
+  await expect(certificate).toContainText("Verificado por Belo · firma válida");
+  await expect(insurer.getByTestId("evidence-level")).toContainText("Nivel: Bajo");
+  await expect(insurer.getByTestId("evidence-context")).toContainText("Historial: 18 meses");
+  await expect(insurer.getByTestId("evidence-on-time")).toHaveCount(0);
+  await expect(insurer.getByRole("progressbar")).toHaveCount(0);
+  await expect(insurer.getByTestId("evidence-on-time-gap")).toHaveCount(0);
+  for (const forbidden of ["Pagos a tiempo", "30 de 36", "83 %", "85 %", "Saldo", "Concentración"]) {
+    await expect(certificate).not.toContainText(forbidden);
+  }
 });
 
 test("Simón sets aside his whole balance after confirming, but cannot complete or lock his reserve", async ({ page, request }) => {
