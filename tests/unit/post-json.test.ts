@@ -19,6 +19,6 @@ describe("postJson", () => {
     respond(201, { id: "bond" });
     expect(await postJson("/api/bonds", {})).toEqual({ ok: true, data: { id: "bond" } });
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
-    expect(await postJson("/api/bonds", {})).toMatchObject({ ok: false, status: 0, code: undefined });
+    expect(await postJson("/api/bonds", {})).toMatchObject({ ok: false, status: 0, message: "No se pudo conectar con Belo. Revisa tu conexión e intenta de nuevo." });
   });
 });
