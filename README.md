@@ -1,6 +1,6 @@
 # Fianza Belo
 
-Prototipo del reto «Plata sin fronteras» de Belo. Usa exclusivamente datos simulados. María entra en `/maria` y la afianzadora en `/afianzadora`; ambas interfaces consumen los servicios y rutas del proyecto. El recorrido está en [`docs/demo-script.md`](docs/demo-script.md).
+Prototipo del reto «Plata sin fronteras» de Belo. Usa exclusivamente datos simulados con dos personas: María (`/maria`, nivel alto, obtiene su fianza) y Simón (`/simon`, nivel bajo por 6 pagos tarde; su fianza queda pendiente porque su saldo no alcanza para completar y bloquear la reserva). La afianzadora entra en `/afianzadora`; ambas interfaces consumen los servicios y rutas del proyecto. El recorrido está en [`docs/demo-script.md`](docs/demo-script.md).
 
 ## Requisitos
 
